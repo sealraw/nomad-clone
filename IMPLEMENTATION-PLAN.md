@@ -37,5 +37,18 @@ Legend: ✅ selesai + terverifikasi · 🔨 in progress · ⬜ belum mulai · �
 - [ ] Release build config + signing (local.properties, tidak di-commit)
 - Verifikasi: smoke penuh: sculpt sphere → export OBJ → re-import (butuh emulator/perangkat; CI artifact tersedia).
 
+
+## Fase 6 — AI Chat Assistant (BYO-key) ✅
+- [x] Keputusan HTTP stack: Kotlin OkHttp 4.12 (bukan reqwest-JNI) — docs/2026-12-11-ai-chat-design.md
+- [x] AiConfig + SharedPrefs store (BYO-key, no default baked, key hidden di toString/logging)
+- [x] AiSettingsActivity: Base URL / API Key / Model, Test Connection (GET /v1/models, tampil hasil/error asli), Save
+- [x] ChatActivity: message list + input + send, POST /v1/chat/completions stream=false, jawaban/error asli
+- [x] Vision multi-view: attach hingga 5 gambar, chip label FRONT/BACK/LEFT/RIGHT/TOP (tap ganti), caption otomatis "View: X"
+- [x] Image compress: max dim 1024, JPEG q80, base64 data URL (OpenAI vision format)
+- [x] Guard: belum dikonfigurasi → "AI not configured — set Base URL & API Key in AI Settings"; tombol AI Chat disabled
+- [x] NOT IMPLEMENTED label: AI mesh generation (AI hanya memberi instruksi sculpting manual)
+- Verifikasi: unit test AiConfig/ChatPayload/ImageCompressor (config roundtrip, key hidden, vision payload struktur, scale factor) di CI testDebugUnitTest.
+- BYO-key note: tidak ada credential di repo/log; cleartext diizinkan untuk API lokal (omniroute Termux http://127.0.0.1).
+
 ## Fase 5+ — Lanjutan (lihat CLONE-SPEC §3) ⬜
 Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires, FBX/USD, autosave, dyntopo adaptif.

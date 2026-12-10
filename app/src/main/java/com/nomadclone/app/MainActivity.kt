@@ -1,5 +1,5 @@
 package com.nomadclone.app
-
+import android.app.Activity
 import com.nomadclone.app.ai.SharedPrefsAiConfigStore
 import android.content.Intent
 import android.opengl.GLSurfaceView
