@@ -1,0 +1,18 @@
+# Build artifacts
+build/
+.gradle/
+local.properties
+NomadSculpt.apk
+*.keystore
+!debug.keystore
+
+# Decompiled output (HARD RULE: jangan commit)
+decompiled/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
