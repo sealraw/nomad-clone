@@ -3,6 +3,7 @@ package com.nomadclone.app.ai
 import org.json.JSONArray
 import org.json.JSONObject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import java.util.concurrent.TimeUnit
 
 /**
  * Client OpenAI-compatible minimal: GET /models, POST /chat/completions (stream=false).
