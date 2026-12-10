@@ -22,13 +22,13 @@ int main() {
     src.recomputeNormals();
 
     std::string err;
-    MeshIO::saveOBJ("/tmp/meshio-test/r.obj", src, err);
-    Mesh o; MeshIO::loadOBJ("/tmp/meshio-test/r.obj", o, err);
+    MeshIO::saveOBJ("r.obj", src, err);
+    Mesh o; MeshIO::loadOBJ("r.obj", o, err);
     printf("OBJ: v=%zu f=%zu %s\n", o.vertexCount(), o.faceCount(),
         (o.vertexCount()==4 && o.faceCount()==2) ? "PASS" : "FAIL");
 
-    MeshIO::saveSTL("/tmp/meshio-test/r.stl", src, err);
-    Mesh s; MeshIO::loadSTL("/tmp/meshio-test/r.stl", s, err);
+    MeshIO::saveSTL("r.stl", src, err);
+    Mesh s; MeshIO::loadSTL("r.stl", s, err);
     // STL expanded: 6 vertices, geometry sama
     bool stlOK = s.faceCount()==2 && s.vertexCount()==6;
     if (stlOK) {
