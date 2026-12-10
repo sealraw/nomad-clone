@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun toolbarButton(label: String, onClick: () -> Unit): Button =
+    private fun toolbarButton(label: String, onClick: () -> Unit = {}): Button =
         Button(this).apply { text = label; setOnClickListener { onClick() } }
 
     private fun buildToolbar(): LinearLayout = LinearLayout(this).apply {
