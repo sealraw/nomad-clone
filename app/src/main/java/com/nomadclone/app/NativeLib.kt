@@ -21,8 +21,7 @@ object NativeLib {
     external fun onResume()
     external fun onTouchEvent(action: Int, x: Float, y: Float, pointerCount: Int)
 
-    // Sculpt parameters (kontrak: brush id 0=Draw 1=Inflate 2=Flatten 3=Smooth 4=Move; primitive 0=Sphere 1=Cube 2=Plane)
-    external fun setBrush(id: Int)
+    external fun onPinch(scale: Float, panDx: Float, panDy: Float)
     external fun setRadius(r: Float)
     external fun setIntensity(i: Float)
     external fun setSymmetry(s: Boolean)

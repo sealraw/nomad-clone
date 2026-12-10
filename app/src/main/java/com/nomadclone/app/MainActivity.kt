@@ -2,15 +2,19 @@ package com.nomadclone.app
 
 import android.app.Activity
 import android.content.Intent
-import android.opengl.GLSurfaceView
 import android.net.Uri
 import android.os.Bundle
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.hypot
 
 class MainActivity : Activity() {
 
@@ -26,6 +30,11 @@ class MainActivity : Activity() {
 
     private lateinit var glView: GLSurfaceView
     private lateinit var toolbar: LinearLayout
+
+    // Pinch state
+    private var pinchStartDist = 0f
+    private var pinchStartMidX = 0f
+    private var pinchStartMidY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,10 +56,11 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(toolbar, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT))
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(slidersRow(), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(glView, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
     }
@@ -60,15 +70,54 @@ class MainActivity : Activity() {
 
     private fun buildToolbar(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
+        val scroll = HorizontalScrollView(this@MainActivity)
         // Brush: 0=Draw 1=Inflate 2=Flatten 3=Smooth 4=Move (kontrak nomad_jni.cpp)
-        listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4)
-            .forEach { (label, id) ->
-                addView(toolbarButton(label) { NativeLib.setBrush(id) })
+        val tools = LinearLayout(this@MainActivity).apply {
+            listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4)
+                .forEach { (label, id) -> addView(toolbarButton(label) { NativeLib.setBrush(id) }) }
+            addView(toolbarButton("Undo") { NativeLib.undo() })
+            addView(toolbarButton("Sym X") {
+                symmetryOn = !symmetryOn
+                NativeLib.setSymmetry(symmetryOn)
+                (it as Button).text = if (symmetryOn) "Sym X ✓" else "Sym X"
+            })
+            addView(toolbarButton("Import") { openImportPicker() })
+            addView(toolbarButton("OBJ") { openExportPicker(REQ_EXPORT_OBJ, "scene.obj") })
+            addView(toolbarButton("STL") { openExportPicker(REQ_EXPORT_STL, "scene.stl") })
+            addView(toolbarButton("NOT IMPLEMENTED: layers/mask/paint/remesh/matcap/USD/FBX") {
+                toast("Feature NOT IMPLEMENTED — lihat IMPLEMENTATION-PLAN.md Fase 5+")
+            })
+        }
+        scroll.addView(tools)
+        addView(scroll)
+    }
+
+    private var symmetryOn = true
+
+    private fun slidersRow(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        fun slider(label: String, max: Int, init: Int, onChange: (Int) -> Unit): LinearLayout {
+            val tv = TextView(this@MainActivity).apply { text = "$label: $init" }
+            val sb = SeekBar(this@MainActivity).apply {
+                max = max; progress = init
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
+                        tv.text = "$label: $value"
+                        onChange(value)
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
             }
-        addView(toolbarButton("Undo") { NativeLib.undo() })
-        addView(toolbarButton("Import") { openImportPicker() })
-        addView(toolbarButton("OBJ") { openExportPicker(REQ_EXPORT_OBJ, "scene.obj") })
-        addView(toolbarButton("STL") { openExportPicker(REQ_EXPORT_STL, "scene.stl") })
+            return LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(tv); addView(sb)
+            }
+        }
+        // Radius 2%..200% dari base 0.35 → JNI setRadius menerima nilai absolut
+        addView(slider("Radius", 100, 35) { NativeLib.setRadius(it / 100f * 2f) })
+        // Intensity 10%..200% dari base 0.5
+        addView(slider("Intensity", 100, 50) { NativeLib.setIntensity(it / 100f * 2f) })
     }
 
     private fun openImportPicker() {
@@ -107,19 +156,16 @@ class MainActivity : Activity() {
                     else -> FMT_OBJ
                 }
                 val ok = NativeLib.importMesh(path, fmt)
-                toast(if (ok) "Import OK ($path)" else "Import failed (format tidak didukung / parse error)")
+                toast(if (ok) "Import OK" else "Import failed (format tidak didukung / parse error)")
             }
-            REQ_EXPORT_OBJ -> {
-                val path = resolveExportPath(uri, REQ_EXPORT_OBJ)
-                val ok = path != null && java.io.File(path).exists()
-                toast(if (ok) "Export OBJ OK" else "Export OBJ failed")
-            }
-            REQ_EXPORT_STL -> {
-                val path = resolveExportPath(uri, REQ_EXPORT_STL)
-                val ok = path != null && java.io.File(path).exists()
-                toast(if (ok) "Export STL OK" else "Export STL failed")
-            }
+            REQ_EXPORT_OBJ -> exportTo(uri, REQ_EXPORT_OBJ)
+            REQ_EXPORT_STL -> exportTo(uri, REQ_EXPORT_STL)
         }
+    }
+
+    private fun exportTo(uri: Uri, requestCode: Int) {
+        val path = resolveExportPath(uri, requestCode)
+        toast(if (path != null) "Export OK" else "Export failed")
     }
 
     /** SAF stream → file cache agar MeshIO (stdio) bisa baca. */
@@ -136,6 +182,7 @@ class MainActivity : Activity() {
         f.absolutePath
     }.getOrNull()
 
+    /** Export: native menulis ke cache, lalu stream ke SAF target. */
     private fun resolveExportPath(uri: Uri, requestCode: Int): String? = runCatching {
         val cache = java.io.File(cacheDir, "export_${System.currentTimeMillis()}.mesh")
         val cachePath = cache.absolutePath
@@ -155,8 +202,33 @@ class MainActivity : Activity() {
     private fun toast(msg: String) =
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (event.pointerCount == 2) {
+                    pinchStartDist = pinchDist(event)
+                    pinchStartMidX = midX(event); pinchStartMidY = midY(event)
+                }
+                forward(event)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2 && pinchStartDist > 0f) {
+                    val scale = pinchDist(event) / pinchStartDist
+                    NativeLib.onPinch(scale,
+                        midX(event) - pinchStartMidX, midY(event) - pinchStartMidY)
+                    return true
+                }
+                forward(event)
+            }
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pinchStartDist = 0f
+                forward(event)
+            }
+        }
+        return true
+    }
+
+    private fun forward(event: MotionEvent) {
         val action = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> 0
             MotionEvent.ACTION_MOVE -> 1
@@ -166,8 +238,15 @@ class MainActivity : Activity() {
         if (action >= 0 && event.pointerCount > 0) {
             NativeLib.onTouchEvent(action, event.getX(0), event.getY(0), event.pointerCount)
         }
-        return true
     }
+
+    private fun pinchDist(e: MotionEvent): Float =
+        if (e.pointerCount >= 2) hypot(
+            (e.getX(0) - e.getX(1)).toDouble(),
+            (e.getY(0) - e.getY(1)).toDouble()).toFloat() else 0f
+
+    private fun midX(e: MotionEvent): Float = if (e.pointerCount >= 2) (e.getX(0) + e.getX(1)) / 2f else e.getX(0)
+    private fun midY(e: MotionEvent): Float = if (e.pointerCount >= 2) (e.getY(0) + e.getY(1)) / 2f else e.getY(0)
 
     override fun onPause() {
         super.onPause()

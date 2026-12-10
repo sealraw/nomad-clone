@@ -50,35 +50,66 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onResume(JNIEnv*, jobject) {}
 
 
-// Touch handling MVP: 1 pointer = sculpt stroke, 2 pointer = orbit.
+// Touch handling:
+//  - 1 pointer pada mesh       = sculpt stroke
+//  - 1 pointer di luar mesh    = orbit
+//  - 2 pointer                 = pinch zoom + pan
 // MotionEvent subset: 0=DOWN 1=MOVE 2=UP
-struct TouchState { bool down = false; bool orbiting = false; float x2 = 0, y2 = 0; };
+struct TouchState {
+    bool stroking = false, orbiting = false, pinching = false;
+    float x = 0, y = 0;        // single-pointer last
+    float x2 = 0, y2 = 0;      // pointer pertama (orbit/pinch anchor)
+    float pinchDist0 = 0;      // jarak awal pinch
+    float midX0 = 0, midY0 = 0; // midpoint awal pinch
+};
 static TouchState g_touch;
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         jint action, jfloat x, jfloat y, jint pointerCount) {
     if (pointerCount >= 2) {
-        if (action == 0) { g_touch.x2 = x; g_touch.y2 = y; g_touch.orbiting = true; }
-        else if (action == 1 && g_touch.orbiting) {
-            g_camera.orbitDelta(x - g_touch.x2, y - g_touch.y2);
+        if (action == 0) {
+            if (g_touch.stroking) { g_engine.strokeEnd(); g_touch.stroking = false; }
+            g_touch.pinching = true; g_touch.orbiting = false;
             g_touch.x2 = x; g_touch.y2 = y;
-        } else if (action == 2) g_touch.orbiting = false;
+            g_touch.pinchDist0 = 0; // di-update di MOVE pertama (butuh posisi pointer ke-2 via onPinchScale)
+        } else if (action == 2) {
+            g_touch.pinching = false;
+        }
         return;
     }
     Vec3 o, d, hit, n;
     if (action == 0) {
-        g_touch.down = true;
+        g_touch.x = x; g_touch.y = y;
         g_camera.screenRay(x, y, o, d);
-        if (g_engine.raycast(o, d, hit, n))
+        if (g_engine.raycast(o, d, hit, n)) {
+            g_touch.stroking = true;
             g_engine.strokeBegin(hit);
-    } else if (action == 1 && g_touch.down) {
-        g_camera.screenRay(x, y, o, d);
-        if (g_engine.raycast(o, d, hit, n))
-            g_engine.strokeMove(hit, Vec3(hit - o));
+        } else {
+            g_touch.stroking = false;
+            g_touch.orbiting = true;
+        }
+    } else if (action == 1) {
+        if (g_touch.stroking) {
+            g_camera.screenRay(x, y, o, d);
+            if (g_engine.raycast(o, d, hit, n))
+                g_engine.strokeMove(hit, Vec3(hit - o));
+        } else if (g_touch.orbiting) {
+            g_camera.orbitDelta(x - g_touch.x, y - g_touch.y);
+        }
+        g_touch.x = x; g_touch.y = y;
     } else if (action == 2) {
-        g_touch.down = false;
-        g_engine.strokeEnd();
+        if (g_touch.stroking) g_engine.strokeEnd();
+        g_touch.stroking = false;
+        g_touch.orbiting = false;
     }
+}
+
+// Pinch: dipanggil Kotlin dengan scale factor + pan delta midpoint.
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_onPinch(JNIEnv*, jobject, jfloat scale, jfloat panDx, jfloat panDy) {
+    g_camera.zoomDelta(1.f / scale - 1.f);
+    g_camera.panDelta(panDx, panDy);
 }
 
 // ---------- Sculpt parameter API (dipanggil dari UI) ----------
