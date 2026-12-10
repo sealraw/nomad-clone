@@ -2,7 +2,7 @@ package com.nomadclone.app
 
 import android.app.Activity
 import android.content.Intent
-import android.opengl.GLSurfaceView
+import android.net.Uri
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -75,11 +75,12 @@ class MainActivity : Activity() {
         val tools = LinearLayout(this@MainActivity).apply {
             listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4)
                 .forEach { (label, id) -> addView(toolbarButton(label) { NativeLib.setBrush(id) }) }
-            addView(toolbarButton("Undo") { NativeLib.undo() })
-            addView(toolbarButton("Sym X") {
-                symmetryOn = !symmetryOn
-                NativeLib.setSymmetry(symmetryOn)
-                (it as Button).text = if (symmetryOn) "Sym X ✓" else "Sym X"
+            addView(toolbarButton("Sym X").apply {
+                setOnClickListener {
+                    symmetryOn = !symmetryOn
+                    NativeLib.setSymmetry(symmetryOn)
+                    text = if (symmetryOn) "Sym X ✓" else "Sym X"
+                }
             })
             addView(toolbarButton("Import") { openImportPicker() })
             addView(toolbarButton("OBJ") { openExportPicker(REQ_EXPORT_OBJ, "scene.obj") })

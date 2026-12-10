@@ -22,6 +22,8 @@ object NativeLib {
     external fun onTouchEvent(action: Int, x: Float, y: Float, pointerCount: Int)
 
     external fun onPinch(scale: Float, panDx: Float, panDy: Float)
+
+    external fun setBrush(id: Int)
     external fun setRadius(r: Float)
     external fun setIntensity(i: Float)
     external fun setSymmetry(s: Boolean)
