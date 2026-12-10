@@ -2,7 +2,7 @@ package com.nomadclone.app
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
+import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
         fun slider(label: String, max: Int, init: Int, onChange: (Int) -> Unit): LinearLayout {
             val tv = TextView(this@MainActivity).apply { text = "$label: $init" }
             val sb = SeekBar(this@MainActivity).apply {
-                max = max; progress = init
+                setMax(max); progress = init
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
                         tv.text = "$label: $value"
