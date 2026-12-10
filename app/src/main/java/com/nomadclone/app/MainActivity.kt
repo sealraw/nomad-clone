@@ -2,6 +2,7 @@ package com.nomadclone.app
 
 import android.app.Activity
 import android.content.Intent
+import android.opengl.GLSurfaceView
 import android.net.Uri
 import android.os.Bundle
 import android.view.MotionEvent
