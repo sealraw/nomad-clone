@@ -243,7 +243,19 @@ void SculptEngine::strokeBegin(const Vec3& hitPoint) {
 
 void SculptEngine::strokeMove(const Vec3& hitPoint, const Vec3& viewDir) {
     if (!m_stroking) return;
-    applyBrush(hitPoint, viewDir, 0.6f);
+    // Interpolasi antar hit supaya drag cepat tidak meninggalkan gap dot-dot.
+    Vec3 delta = hitPoint - m_lastHit;
+    float dist = delta.length();
+    float spacing = radius * 0.25f; // stamp spacing 25% radius
+    if (dist <= spacing) {
+        applyBrush(hitPoint, viewDir, 0.6f);
+    } else {
+        int steps = (int)std::ceil(dist / spacing);
+        for (int i = 1; i <= steps; ++i) {
+            float t = (float)i / steps;
+            applyBrush(m_lastHit.lerp(hitPoint, t), viewDir, 0.6f / steps);
+        }
+    }
     m_lastHit = hitPoint;
 }
 

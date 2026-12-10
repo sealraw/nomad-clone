@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include <cstdint>
-#include <cmath>
+#include "../math/Mat4.h"
 
 namespace nomad {
 

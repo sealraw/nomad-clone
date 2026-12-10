@@ -10,10 +10,15 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
 namespace {
-    SculptEngine g_engine;
-    Renderer g_renderer;
-    Camera g_camera;
+    nomad::SculptEngine g_engine;
+    nomad::Renderer g_renderer;
+    nomad::Camera g_camera;
 }
+
+using nomad::SculptEngine;
+using nomad::Vec3;
+using nomad::Mesh;
+using nomad::MeshIO;
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onSurfaceCreated(JNIEnv*, jobject) {
@@ -74,4 +79,66 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         g_touch.down = false;
         g_engine.strokeEnd();
     }
+}
+
+// ---------- Sculpt parameter API (dipanggil dari UI) ----------
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_setBrush(JNIEnv*, jobject, jint id) {
+    if (id >= 0 && id <= 4) g_engine.setBrush(static_cast<SculptEngine::Brush>(id));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_setRadius(JNIEnv*, jobject, jfloat r) { g_engine.setRadius(r); }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_setIntensity(JNIEnv*, jobject, jfloat i) { g_engine.setIntensity(i); }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_setSymmetry(JNIEnv*, jobject, jboolean s) { g_engine.setSymmetryX(s); }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_undo(JNIEnv*, jobject) { g_engine.undo(); }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_resetPrimitive(JNIEnv*, jobject, jint id) {
+    if (id >= 0 && id <= 2)
+        g_engine.resetToPrimitive(static_cast<SculptEngine::Primitive>(id));
+}
+
+// ---------- Mesh I/O (paths datang dari SAF via JNI string) ----------
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_importMesh(JNIEnv* env, jobject, jstring jpath, jint format) {
+    if (!jpath) return JNI_FALSE;
+    const char* cpath = env->GetStringUTFChars(jpath, (unsigned char*)nullptr);
+    std::string path(cpath);
+    env->ReleaseStringUTFChars(jpath, cpath);
+    Mesh m; std::string err;
+    bool ok = false;
+    switch (format) {
+        case 0: ok = MeshIO::loadOBJ(path, m, err); break;
+        case 1: ok = MeshIO::loadSTL(path, m, err); break;
+        case 2: ok = MeshIO::loadPLY(path, m, err); break;
+        default: err = "format id out of range"; break;
+    }
+    if (!ok) { LOGI("import failed: %s", err.c_str()); return JNI_FALSE; }
+    g_engine.mesh = std::move(m);
+    g_engine.undoStack.clear();
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_exportMesh(JNIEnv* env, jobject, jstring jpath, jint format) {
+    if (!jpath) return JNI_FALSE;
+    const char* cpath = env->GetStringUTFChars(jpath, (unsigned char*)nullptr);
+    std::string path(cpath);
+    env->ReleaseStringUTFChars(jpath, cpath);
+    std::string err;
+    bool ok = false;
+    switch (format) {
+        case 0: ok = MeshIO::saveOBJ(path, g_engine.mesh, err); break;
+        case 1: ok = MeshIO::saveSTL(path, g_engine.mesh, err); break;
+        default: err = "format id out of range"; break;
+    }
+    if (!ok) { LOGI("export failed: %s", err.c_str()); return JNI_FALSE; }
+    return JNI_TRUE;
 }

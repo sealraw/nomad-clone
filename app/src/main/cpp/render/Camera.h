@@ -1,5 +1,6 @@
 #pragma once
-#include "../math/Mat4.h"
+#include <algorithm>
+#include <cmath>
 
 namespace nomad {
 

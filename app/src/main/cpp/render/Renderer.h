@@ -19,9 +19,9 @@ private:
     unsigned m_program = 0, m_gridProgram = 0;
     unsigned m_vao = 0, m_vboPos = 0, m_vboNrm = 0, m_ibo = 0;
     int m_gridLines = 0;
-    size_t m_indexCount = 0;
+    unsigned m_gridVao = 0, m_gridVbo = 0;
     int m_w = 1, m_h = 1;
-    uint32_t m_lastVertexCount = 0;
+    size_t m_indexCount = 0;
     uint32_t m_lastIndexCount = 0;
     bool m_meshUploaded = false;
 };

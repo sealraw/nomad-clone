@@ -1,8 +1,9 @@
 #pragma once
 #include "../mesh/Mesh.h"
-#include "../math/Mat4.h"
 #include <vector>
 #include <cstdint>
+#include <algorithm>
+#include <cmath>
 
 namespace nomad {
 
@@ -23,10 +24,16 @@ struct SculptEngine {
     static constexpr size_t kMaxUndo = 20;
 
     void resetToPrimitive(Primitive p);
+    // Stroke: interpolasi otomatis antar hit point (mencegah gap saat drag cepat).
     void strokeBegin(const Vec3& hitPoint);
     void strokeMove(const Vec3& hitPoint, const Vec3& viewDir);
     void strokeEnd();
     void undo();
+
+    void setBrush(Brush b) { brush = b; }
+    void setRadius(float r) { radius = std::clamp(r, 0.02f, 2.f); }
+    void setIntensity(float i) { intensity = std::clamp(i, 0.01f, 2.f); }
+    void setSymmetryX(bool s) { symmetryX = s; }
 
     // Raycast; return true + hitPoint bila kena. dir tidak perlu normalized.
     bool raycast(const Vec3& origin, const Vec3& dir, Vec3& hitPoint, Vec3& hitNormal) const;
