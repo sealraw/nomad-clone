@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Host-side test: MeshIO roundtrip (OBJ/STL) tanpa NDK — hanya g++ + stub headers.
+# Dipanggil manual atau oleh CI sebagai job ringan. Exit non-zero = fail.
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CPP="$HERE/../../app/src/main/cpp"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/meshio_roundtrip.cpp" \
+    "$CPP/mesh/Mesh.cpp" "$CPP/mesh/MeshIO.cpp" -o "$TMP/roundtrip"
+
+"$TMP/roundtrip"
