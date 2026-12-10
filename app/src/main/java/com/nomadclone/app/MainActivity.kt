@@ -1,6 +1,6 @@
 package com.nomadclone.app
 
-import android.app.Activity
+import com.nomadclone.app.ai.SharedPrefsAiConfigStore
 import android.content.Intent
 import android.opengl.GLSurfaceView
 import android.net.Uri
@@ -86,6 +86,17 @@ class MainActivity : Activity() {
             addView(toolbarButton("Import") { openImportPicker() })
             addView(toolbarButton("OBJ") { openExportPicker(REQ_EXPORT_OBJ, "scene.obj") })
             addView(toolbarButton("STL") { openExportPicker(REQ_EXPORT_STL, "scene.stl") })
+            addView(toolbarButton("AI Chat") {
+                val cfg = SharedPrefsAiConfigStore(this@MainActivity).load()
+                if (cfg.isConfigured) {
+                    startActivity(android.content.Intent(this@MainActivity, com.nomadclone.app.ai.ChatActivity::class.java))
+                } else {
+                    toast("AI not configured — set Base URL & API Key in AI Settings")
+                }
+            })
+            addView(toolbarButton("AI Settings") {
+                startActivity(android.content.Intent(this@MainActivity, com.nomadclone.app.ai.AiSettingsActivity::class.java))
+            })
             addView(toolbarButton("NOT IMPLEMENTED: layers/mask/paint/remesh/matcap/USD/FBX") {
                 toast("Feature NOT IMPLEMENTED — lihat IMPLEMENTATION-PLAN.md Fase 5+")
             })
