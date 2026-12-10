@@ -1,7 +1,7 @@
 package com.nomadclone.app.ai
 
 import org.json.JSONArray
-import org.json.JSONObject
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.util.concurrent.TimeUnit
 
 /**
@@ -65,7 +65,8 @@ class AiClient(private val config: AiConfig) {
     }
 
     /** Ekstrak jawaban asisten dari body chat/completions. Return null jika format tidak dikenal (body asli tetap tersedia untuk ditampilkan). */
-    fun extractAssistantText(chatBody: String): String? = try {
+    fun extractAssistantText(chatBody: String): String? {
+        return try {
         val json = JSONObject(chatBody)
         val choices = json.optJSONArray("choices") ?: return null
         if (choices.length() == 0) return null
@@ -80,7 +81,8 @@ class AiClient(private val config: AiConfig) {
             }.ifBlank { null }
             else -> null
         }
-    } catch (e: Exception) { null }
+        } catch (e: Exception) { null }
+    }
 
     private fun execute(method: String, url: String, jsonBody: JSONObject?, useAuth: Boolean): Result {
         if (config.baseUrl.isBlank()) return Result.Err("AI not configured — set Base URL & API Key in AI Settings")
@@ -92,7 +94,7 @@ class AiClient(private val config: AiConfig) {
             "GET" -> builder.get()
             "POST" -> builder.post(
                 okhttp3.RequestBody.create(
-                    okhttp3.MediaType.parse("application/json; charset=utf-8"),
+                    "application/json; charset=utf-8".toMediaTypeOrNull(),
                     jsonBody.toString()
                 )
             )
@@ -100,9 +102,9 @@ class AiClient(private val config: AiConfig) {
         }
         return try {
             http.newCall(builder.build()).execute().use { resp ->
-                val body = resp.body()?.string() ?: ""
+                val body = resp.body?.string() ?: ""
                 if (resp.isSuccessful) Result.Ok(body)
-                else Result.Err("HTTP ${resp.code()}: ${body.ifBlank { resp.message() }}")
+                else Result.Err("HTTP ${resp.code}: ${body.ifBlank { resp.message }}")
             }
         } catch (e: Exception) {
             Result.Err("Connection failed: ${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
