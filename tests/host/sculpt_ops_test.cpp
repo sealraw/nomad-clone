@@ -220,6 +220,24 @@ int main() {
         if (ok || err.empty()) ++g_fail;
     }
 
+
+    // --- invalid op type: ditolak dengan error asli, mesh tidak berubah ---
+    {
+        Mesh m = sphere.mesh;
+        const size_t vBefore = m.vertexCount();
+        SculptOps::Op op;
+        op.type = static_cast<SculptOps::Type>(99);
+        op.region = SculptOps::Region::sphere(Vec3(0,0,0), 2.f);
+        std::string err;
+        const bool ok = SculptOps::apply(m, op, err);
+        printf("%-10s %s  (err=\"%s\")\n", "invalidType",
+               (!ok && !err.empty() && m.vertexCount() == vBefore) ? "PASS" : "FAIL",
+               err.c_str());
+        if (ok || err.empty() || m.vertexCount() != vBefore) ++g_fail;
+    }
+
     printf("RESULT: %s\n", g_fail ? "FAIL" : "ALL PASS");
     return g_fail ? 1 : 0;
 }
+
+

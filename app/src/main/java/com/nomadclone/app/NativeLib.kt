@@ -33,4 +33,20 @@ object NativeLib {
     // Mesh I/O (format: 0=OBJ 1=STL 2=PLY import; 0=OBJ 1=STL export)
     external fun importMesh(path: String, format: Int): Boolean
     external fun exportMesh(path: String, format: Int): Boolean
+
+    // ---- Sculpt command layer (AI ops) ----
+    /** Ringkasan scene JSON: {vertexCount, faceCount, bboxMin:[x,y,z], bboxMax:[x,y,z], brush, radius, intensity, symmetry} */
+    external fun getSceneSummary(): String
+    /** Snapshot positions → buffer id internal (max 20). Return id ≥ 0, atau -1 jika gagal. */
+    external fun snapshotMesh(): Int
+    /** Restore snapshot id (tidak menghapus). Return true jika id valid. */
+    external fun restoreMesh(id: Int): Boolean
+    /** Eksekusi batch ops JSON: {ops:[{op,region,...},...]}. Return JSON {ok, results:[{ok,op,error?}], applied:int} */
+    external fun applySculptOps(batchJson: String): String
+
+    // ---- Viewport capture (AI context: Send Viewport Screenshot) ----
+    /** Minta capture frame berikutnya (dieksekusi di GL thread saat render). */
+    external fun requestViewportCapture()
+    /** Ambil hasil capture RGBA (row 0 = top) atau null jika belum siap. outDims = [w,h]. */
+    external fun takeViewportRgba(outDims: IntArray): ByteArray?
 }

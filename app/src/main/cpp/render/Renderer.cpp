@@ -2,6 +2,7 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #define LOG_TAG "nomad-render"
@@ -136,6 +137,32 @@ void Renderer::render(const SculptEngine& engine, const Camera& camera) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_ibo);
     glDrawElements(GL_TRIANGLES, (GLsizei)m_indexCount, GL_UNSIGNED_INT, nullptr);
     glBindVertexArray(0);
+
+    if (m_captureRequested) {
+        m_captureRequested = false;
+        m_captureRgba.resize((size_t)m_w * m_h * 4);
+        glReadPixels(0, 0, m_w, m_h, GL_RGBA, GL_UNSIGNED_BYTE, m_captureRgba.data());
+        // Flip vertikal: glReadPixels row 0 = bottom, Android Bitmap row 0 = top.
+        const size_t rowBytes = (size_t)m_w * 4;
+        std::vector<uint8_t> tmp(rowBytes);
+        for (int y = 0; y < m_h / 2; ++y) {
+            uint8_t* top = m_captureRgba.data() + (size_t)y * rowBytes;
+            uint8_t* bot = m_captureRgba.data() + (size_t)(m_h - 1 - y) * rowBytes;
+            std::memcpy(tmp.data(), top, rowBytes);
+            std::memcpy(top, bot, rowBytes);
+            std::memcpy(bot, tmp.data(), rowBytes);
+        }
+        m_captureW = m_w; m_captureH = m_h; m_captureReady = true;
+    }
+}
+
+bool Renderer::takeCapture(std::vector<uint8_t>& outRgba, int& outW, int& outH) {
+    if (!m_captureReady) return false;
+    outRgba = std::move(m_captureRgba);
+    m_captureRgba.clear();
+    outW = m_captureW; outH = m_captureH;
+    m_captureReady = false;
+    return true;
 }
 
 Renderer::~Renderer() {

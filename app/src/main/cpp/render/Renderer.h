@@ -13,6 +13,12 @@ public:
     void render(const SculptEngine& engine, const Camera& camera);
     ~Renderer();
 
+    // Viewport capture: flag di-set dari thread UI, glReadPixels dieksekusi di akhir
+    // render() (GL thread), hasil RGBA (row 0 = top) disimpan sampai diambil.
+    void requestCapture() { m_captureRequested = true; }
+    bool takeCapture(std::vector<uint8_t>& outRgba, int& outW, int& outH);
+
+
 private:
     void uploadMesh(const SculptEngine& engine);
     void drawGrid(const Camera& camera);
@@ -24,6 +30,10 @@ private:
     size_t m_indexCount = 0;
     uint32_t m_lastIndexCount = 0;
     bool m_meshUploaded = false;
+    bool m_captureRequested = false;
+    std::vector<uint8_t> m_captureRgba;
+    int m_captureW = 0, m_captureH = 0;
+    bool m_captureReady = false;
 };
 
 } // namespace nomad

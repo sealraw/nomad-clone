@@ -21,9 +21,14 @@ class NativeContractTest {
     }
 
     @Test
+    fun jniSculptCommandMethods_matchNativeSurface() {
+        val expected = listOf("getSceneSummary", "snapshotMesh", "restoreMesh", "applySculptOps")
+        val declared = NativeLib::class.java.declaredMethods.map { it.name }.toSet()
+        for (m in expected) assertTrue("Missing JNI sculpt command method: $m", m in declared)
+    }
+
+    @Test
     fun nativeLib_loadsOrFailsGracefullyOnNonAndroid() {
-        // Di JVM desktop, System.loadLibrary("nomad") harus gagal (bukan Android runtime)
-        // — iniSmoke test kontrak: tidak boleh setengah-loaded.
         val ok = try {
             NativeLib.ensureLoaded()
         } catch (e: UnsatisfiedLinkError) {

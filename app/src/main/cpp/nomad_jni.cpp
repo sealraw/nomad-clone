@@ -3,8 +3,12 @@
 #include "mesh/Mesh.h"
 #include "mesh/MeshIO.h"
 #include "sculpt/SculptEngine.h"
+#include "sculpt/SculptOps.h"
 #include "render/Renderer.h"
 #include "render/Camera.h"
+#include <cstdio>
+#include <algorithm>
+#include <vector>
 
 #define LOG_TAG "nomad"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -19,6 +23,63 @@ using nomad::SculptEngine;
 using nomad::Vec3;
 using nomad::Mesh;
 using nomad::MeshIO;
+using nomad::SculptOps;
+
+    static const char* brushName(SculptEngine::Brush b) {
+        switch (b) {
+            case SculptEngine::Brush::Draw:    return "draw";
+            case SculptEngine::Brush::Inflate: return "inflate";
+            case SculptEngine::Brush::Flatten: return "flatten";
+            case SculptEngine::Brush::Smooth:  return "smooth";
+            case SculptEngine::Brush::Move:    return "move";
+        }
+        return "unknown";
+    }
+
+    // Parser JSON minimal untuk satu op ternormalisasi (tanpa nested object; array angka saja).
+    static bool jsonFindVec3(const std::string& s, const std::string& key, Vec3& out) {
+        size_t k = s.find("\"" + key + "\"");
+        if (k == std::string::npos) return false;
+        k = s.find('[', k);
+        if (k == std::string::npos) return false;
+        size_t e = s.find(']', k);
+        if (e == std::string::npos) return false;
+        float v[3] = {0,0,0};
+        if (sscanf(s.substr(k+1, e-k-1).c_str(), "%f,%f,%f", &v[0], &v[1], &v[2]) != 3) return false;
+        out = Vec3(v[0], v[1], v[2]);
+        return true;
+    }
+    static bool jsonFindNum(const std::string& s, const std::string& key, float& out) {
+        size_t k = s.find("\"" + key + "\"");
+        if (k == std::string::npos) return false;
+        k = s.find(':', k);
+        if (k == std::string::npos) return false;
+        return sscanf(s.c_str() + k + 1, "%f", &out) == 1;
+    }
+
+    static void parseOpJson(const std::string& s, SculptOps::Op& op, std::string& err) {
+        float type = -1, regionKind = -1, radius = 0, strength = -1, amount = 0, factor = 1, axis = 0, depth = 0;
+        Vec3 center, boxMin, boxMax;
+        bool haveType = jsonFindNum(s, "type", type);
+        bool haveRegion = jsonFindNum(s, "regionKind", regionKind);
+        jsonFindNum(s, "radius", radius);
+        jsonFindNum(s, "strength", strength);
+        jsonFindNum(s, "amount", amount);
+        jsonFindNum(s, "factor", factor);
+        jsonFindNum(s, "axis", axis);
+        jsonFindNum(s, "depth", depth);
+        jsonFindVec3(s, "center", center);
+        jsonFindVec3(s, "boxMin", boxMin);
+        jsonFindVec3(s, "boxMax", boxMax);
+        if (!haveType || type < 0 || type > 5) { err = "invalid op type"; return; }
+        op.type = static_cast<SculptOps::Type>((int)type);
+        if (regionKind == 0) op.region = SculptOps::Region::sphere(center, radius);
+        else if (regionKind == 1) op.region = SculptOps::Region::box(boxMin, boxMax);
+        else { err = "invalid regionKind (0=sphere, 1=box)"; return; }
+        op.strength = strength >= 0 ? strength : op.strength;
+        op.amount = amount; op.factor = factor; op.axis = (int)axis; op.depth = depth;
+    }
+
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onSurfaceCreated(JNIEnv*, jobject) {
@@ -172,4 +233,131 @@ Java_com_nomadclone_app_NativeLib_exportMesh(JNIEnv* env, jobject, jstring jpath
     }
     if (!ok) { LOGI("export failed: %s", err.c_str()); return JNI_FALSE; }
     return JNI_TRUE;
+}
+
+// ---------- Sculpt command layer (AI ops) ----------
+
+
+static std::string meshSummaryJson() {
+    const Mesh& m = g_engine.mesh;
+    float mn[3] = {1e9f,1e9f,1e9f}, mx[3] = {-1e9f,-1e9f,-1e9f};
+    for (size_t i = 0; i + 2 < m.positions.size(); i += 3)
+        for (int k = 0; k < 3; ++k) {
+            mn[k] = std::min(mn[k], m.positions[i+k]);
+            mx[k] = std::max(mx[k], m.positions[i+k]);
+        }
+    if (m.positions.empty()) { mn[0]=mn[1]=mn[2]=0; mx[0]=mx[1]=mx[2]=0; }
+    char buf[256];
+    snprintf(buf, sizeof buf, "[%.4f,%.4f,%.4f]", mn[0], mn[1], mn[2]);
+    std::string json = "{\"vertexCount\":" + std::to_string(m.vertexCount()) +
+        ",\"faceCount\":" + std::to_string(m.faceCount()) +
+        ",\"bboxMin\":" + buf;
+    snprintf(buf, sizeof buf, "[%.4f,%.4f,%.4f]", mx[0], mx[1], mx[2]);
+    json += ",\"bboxMax\":" + std::string(buf);
+    json += std::string(",\"brush\":\"") + brushName(g_engine.brush) + "\"";
+    snprintf(buf, sizeof buf, "%.3f", g_engine.radius);
+    json += ",\"radius\":" + std::string(buf);
+    snprintf(buf, sizeof buf, "%.3f", g_engine.intensity);
+    json += ",\"intensity\":" + std::string(buf);
+    json += ",\"symmetryX\":"; json += g_engine.symmetryX ? "true" : "false";
+    json += "}";
+    return json;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_nomadclone_app_NativeLib_getSceneSummary(JNIEnv* env, jobject) {
+    return env->NewStringUTF(meshSummaryJson().c_str());
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_nomadclone_app_NativeLib_snapshotMesh(JNIEnv*, jobject) {
+    g_engine.pushUndoPublic();
+    return (jint)(g_engine.undoStack.size() - 1);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_restoreMesh(JNIEnv*, jobject, jint id) {
+    if (id < 0) return JNI_FALSE;
+    return g_engine.restoreUndoIndex((size_t)id) ? JNI_TRUE : JNI_FALSE;
+}
+
+// Batch ops executor: parse minimal JSON op array dari Kotlin (sudah tervalidasi param-range),
+// validasi final + eksekusi di C++ engine. Return per-op result.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_nomadclone_app_NativeLib_applySculptOps(JNIEnv* env, jobject, jstring jbatch) {
+    if (!jbatch) return env->NewStringUTF("{\"ok\":false,\"error\":\"null batch\",\"results\":[],\"applied\":0}");
+    const char* cbatch = env->GetStringUTFChars(jbatch, nullptr);
+    std::string batch(cbatch);
+    env->ReleaseStringUTFChars(jbatch, cbatch);
+
+    // Format Kotlin: {"ops":[{...},...]} — parser minimal cari objek op satu per satu.
+    // Struktur op sudah ternormalisasi Kotlin: {type:int, regionKind:int,
+    //  center:[x,y,z], radius:f, boxMin:[x,y,z], boxMax:[x,y,z],
+    //  strength:f, amount:f, factor:f, axis:i, depth:i? f}
+    std::string results = "[";
+    int applied = 0;
+    size_t pos = batch.find("\"ops\"");
+    if (pos == std::string::npos) {
+        return env->NewStringUTF("{\"ok\":false,\"error\":\"missing ops array\",\"results\":[],\"applied\":0}");
+    }
+    pos = batch.find('[', pos);
+    if (pos == std::string::npos) {
+        return env->NewStringUTF("{\"ok\":false,\"error\":\"missing ops array\",\"results\":[],\"applied\":0}");
+    }
+    ++pos;
+    bool any = false, allOk = true;
+    while (true) {
+        size_t objStart = batch.find('{', pos);
+        if (objStart == std::string::npos) break;
+        // cari akhir objek (brace matching sederhana, tanpa nested object di op)
+        int depth = 0; size_t objEnd = objStart;
+        for (size_t i = objStart; i < batch.size(); ++i) {
+            if (batch[i] == '{') ++depth;
+            else if (batch[i] == '}') { --depth; if (depth == 0) { objEnd = i; break; } }
+        }
+        std::string opStr = batch.substr(objStart, objEnd - objStart + 1);
+        pos = objEnd + 1;
+        any = true;
+
+        SculptOps::Op op;
+        std::string err;
+        parseOpJson(opStr, op, err);
+        bool ok = err.empty() && SculptOps::apply(g_engine.mesh, op, err);
+        if (ok) ++applied; else allOk = false;
+        if (results.size() > 1) results += ",";
+        results += "{\"op\":" + opStr + ",\"ok\":" + (ok ? "true" : "false");
+        if (!ok) {
+            std::string esc;
+            for (char ch : err) { if (ch=='"'||ch=='\\') esc += '\\'; esc += ch; }
+            results += ",\"error\":\"" + esc + "\"";
+        }
+        results += "}";
+    }
+    results += "]";
+    if (!any) {
+        return env->NewStringUTF("{\"ok\":false,\"error\":\"no ops parsed\",\"results\":[],\"applied\":0}");
+    }
+    std::string out = "{\"ok\":" + std::string(allOk ? "true" : "false") +
+        ",\"results\":" + results + ",\"applied\":" + std::to_string(applied) + "}";
+    return env->NewStringUTF(out.c_str());
+}
+
+// ---------- Viewport capture (AI context: Send Viewport Screenshot) ----------
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_requestViewportCapture(JNIEnv*, jobject) {
+    g_renderer.requestCapture();
+}
+
+// Return jbyteArray RGBA atau null jika belum ada hasil. Dimensi via out int[2] {w,h}.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_nomadclone_app_NativeLib_takeViewportRgba(JNIEnv* env, jobject, jintArray outDims) {
+    std::vector<uint8_t> rgba; int w = 0, h = 0;
+    if (!g_renderer.takeCapture(rgba, w, h)) return nullptr;
+    if (outDims) {
+        jint dims[2] = {w, h};
+        env->SetIntArrayRegion(outDims, 0, 2, dims);
+    }
+    jbyteArray arr = env->NewByteArray((jsize)rgba.size());
+    env->SetByteArrayRegion(arr, 0, (jsize)rgba.size(), reinterpret_cast<const jbyte*>(rgba.data()));
+    return arr;
 }

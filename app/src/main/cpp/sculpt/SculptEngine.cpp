@@ -20,6 +20,7 @@ static void addSpherePrimitive(Mesh& mesh, int segU = 48, int segV = 32) {
     for (int v = 0; v < segV; ++v) {
         for (int u = 0; u < segU; ++u) {
             uint32_t a = v * (segU + 1) + u, b = a + 1;
+            uint32_t c = (v + 1) * (segU + 1) + u, d = c + 1;
             mesh.indices.insert(mesh.indices.end(), {a, b, c});
             mesh.indices.insert(mesh.indices.end(), {b, d, c});
         }
@@ -92,6 +93,14 @@ void SculptEngine::undo() {
     mesh.positions = std::move(undoStack.back());
     undoStack.pop_back();
     mesh.recomputeNormals();
+}
+
+bool SculptEngine::restoreUndoIndex(size_t idx) {
+    if (idx >= undoStack.size()) return false;
+    if (undoStack[idx].size() != mesh.positions.size()) return false;
+    mesh.positions = undoStack[idx];
+    mesh.recomputeNormals();
+    return true;
 }
 
 std::vector<uint32_t> SculptEngine::collectInRadius(const Vec3& center, float r) const {

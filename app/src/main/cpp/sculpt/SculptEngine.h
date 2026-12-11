@@ -29,6 +29,9 @@ struct SculptEngine {
     void strokeMove(const Vec3& hitPoint, const Vec3& viewDir);
     void strokeEnd();
     void undo();
+    // Sculpt command layer (AI/UI batch): snapshot/restore positions eksplisit.
+    void pushUndoPublic() { pushUndo(); }
+    bool restoreUndoIndex(size_t idx);
 
     void setBrush(Brush b) { brush = b; }
     void setRadius(float r) { radius = std::clamp(r, 0.02f, 2.f); }

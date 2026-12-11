@@ -6,6 +6,7 @@ add_library(nomad SHARED
         nomad_jni.cpp
         mesh/Mesh.cpp
         mesh/MeshIO.cpp
+        sculpt/SculptOps.cpp
         sculpt/SculptEngine.cpp
         render/Renderer.cpp
 )

@@ -37,6 +37,9 @@ Legend: ✅ selesai + terverifikasi · 🔨 in progress · ⬜ belum mulai · �
 - [ ] Release build config + signing (local.properties, tidak di-commit)
 - Verifikasi: smoke penuh: sculpt sphere → export OBJ → re-import (butuh emulator/perangkat; CI artifact tersedia).
 
+## Fase 5+ — Lanjutan (lihat CLONE-SPEC §3) ⬜
+Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires, FBX/USD, autosave, dyntopo adaptif, tool-calling API native OpenAI (`tools:`), undo-restore dari ChatActivity.
+
 
 ## Fase 6 — AI Chat Assistant (BYO-key) ✅
 - [x] Keputusan HTTP stack: Kotlin OkHttp 4.12 (bukan reqwest-JNI) — docs/2026-12-11-ai-chat-design.md
@@ -50,5 +53,11 @@ Legend: ✅ selesai + terverifikasi · 🔨 in progress · ⬜ belum mulai · �
 - Verifikasi: unit test AiConfig/ChatPayload/ImageCompressor (config roundtrip, key hidden, vision payload struktur, scale factor) di CI testDebugUnitTest.
 - BYO-key note: tidak ada credential di repo/log; cleartext diizinkan untuk API lokal (omniroute Termux http://127.0.0.1).
 
-## Fase 5+ — Lanjutan (lihat CLONE-SPEC §3) ⬜
-Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires, FBX/USD, autosave, dyntopo adaptif.
+## Fase 7 — Sculpt command layer + AI tool-calling ✅
+- [x] C++ SculptOps: smooth/inflate/scale/mirror/crease/flatten per region (sphere/box), falloff smoothstep, validate + error asli (docs/sculpt-command-schema.md)
+- [x] JNI executor nyata di native: applySculptOps (batch JSON → validasi → eksekusi per-op, result {ok,results,applied}), getSceneSummary, snapshotMesh/restoreMesh (undo index)
+- [x] SculptCommandParser Kotlin: blok ```sculptops dari AI → batch ternormalisasi; invalid → error eksplisit, tidak pernah dieksekusi senyap
+- [x] ChatActivity tool-calling: system prompt kontrak ops + scene summary live; CONFIRM/REJECT per batch; snapshot vertex otomatis sebelum eksekusi (undo via viewport)
+- [x] AI context: ringkasan scene (vertex/face/bbox/brush/symmetry) di system prompt; tombol Send Viewport Screenshot opsional (glReadPixels native → JPEG → reference view VIEWPORT)
+- [x] Op belum-jadi = error asli ("unknown op type" dsb.), bukan silent-ignore; AI mesh generation = NOT IMPLEMENTED
+- Verifikasi: unit test SculptCommandParserTest (12) + NativeContractTest + host sculpt_ops_test (incl. invalid-type) — ALL PASS; APK assembleDebug OK.
