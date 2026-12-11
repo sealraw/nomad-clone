@@ -6,6 +6,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CPP="$HERE/../../app/src/main/cpp"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/sculpt_ops_test.cpp" \
+    "$CPP/mesh/Mesh.cpp" "$CPP/sculpt/SculptOps.cpp" -o "$TMP/sculptops"
+"$TMP/sculptops"
 
 g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/meshio_roundtrip.cpp" \
     "$CPP/mesh/Mesh.cpp" "$CPP/mesh/MeshIO.cpp" -o "$TMP/roundtrip"

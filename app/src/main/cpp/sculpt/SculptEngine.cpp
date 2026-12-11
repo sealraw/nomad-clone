@@ -20,9 +20,8 @@ static void addSpherePrimitive(Mesh& mesh, int segU = 48, int segV = 32) {
     for (int v = 0; v < segV; ++v) {
         for (int u = 0; u < segU; ++u) {
             uint32_t a = v * (segU + 1) + u, b = a + 1;
-            uint32_t c = a + segU + 1, d = c + 1;
-            mesh.indices.insert(mesh.indices.end(), {a, c, b});
-            mesh.indices.insert(mesh.indices.end(), {b, c, d});
+            mesh.indices.insert(mesh.indices.end(), {a, b, c});
+            mesh.indices.insert(mesh.indices.end(), {b, d, c});
         }
     }
     mesh.recomputeNormals();
@@ -50,8 +49,8 @@ static void addCubePrimitive(Mesh& mesh) {
         for (auto& p : corners) {
             mesh.positions.push_back(p.x); mesh.positions.push_back(p.y); mesh.positions.push_back(p.z);
         }
-        mesh.indices.insert(mesh.indices.end(), {base, base+2, base+1});
-        mesh.indices.insert(mesh.indices.end(), {base, base+3, base+2});
+        mesh.indices.insert(mesh.indices.end(), {base, base+1, base+2});
+        mesh.indices.insert(mesh.indices.end(), {base, base+2, base+3});
     }
     mesh.recomputeNormals();
 }
