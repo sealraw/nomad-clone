@@ -69,6 +69,7 @@ size_t Dyntopo::subdivideInRadius(Mesh& mesh, const Vec3& center, float regionRa
                 float mb = b < mesh.mask.size() ? mesh.mask[b] : 0.f;
                 mesh.mask.push_back((ma + mb) * 0.5f);
             }
+            midOf[((uint64_t)a << 32) | (uint64_t)b] = midIdx;
         }
 
         // Rebuild indices. Invariant manifold: edge asli yang di-share dengan face
