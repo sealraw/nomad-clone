@@ -63,7 +63,12 @@ size_t Dyntopo::subdivideInRadius(Mesh& mesh, const Vec3& center, float regionRa
             mesh.positions.push_back(mid.z);
             mesh.normals.push_back(0); mesh.normals.push_back(0); mesh.normals.push_back(0);
             mesh.brushLast.push_back(0);
-            midOf[((uint64_t)a << 32) | (uint64_t)b] = midIdx;
+            // Mask carry: mid = rata-rata mask endpoints (resize mask bila perlu).
+            if (mesh.mask.size() >= mesh.vertexCount() - 1) {
+                float ma = a < mesh.mask.size() ? mesh.mask[a] : 0.f;
+                float mb = b < mesh.mask.size() ? mesh.mask[b] : 0.f;
+                mesh.mask.push_back((ma + mb) * 0.5f);
+            }
         }
 
         // Rebuild indices. Invariant manifold: edge asli yang di-share dengan face
@@ -206,6 +211,11 @@ size_t Dyntopo::collapseInRadius(Mesh& mesh, const Vec3& center, float regionRad
             mesh.positions.push_back(mid.z);
             mesh.normals.push_back(0); mesh.normals.push_back(0); mesh.normals.push_back(0);
             mesh.brushLast.push_back(0);
+            if (mesh.mask.size() >= mesh.vertexCount() - 1) {
+                float ma = a < mesh.mask.size() ? mesh.mask[a] : 0.f;
+                float mb = b < mesh.mask.size() ? mesh.mask[b] : 0.f;
+                mesh.mask.push_back((ma + mb) * 0.5f);
+            }
             remap[a] = midIdx;
             remap[b] = midIdx;
         }

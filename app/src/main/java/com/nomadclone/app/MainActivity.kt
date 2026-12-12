@@ -75,10 +75,13 @@ class MainActivity : Activity() {
     private fun buildToolbar(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         val scroll = HorizontalScrollView(this@MainActivity)
-        // Brush: 0=Draw 1=Inflate 2=Flatten 3=Smooth 4=Move (kontrak nomad_jni.cpp)
+        // Brush: 0=Draw 1=Inflate 2=Flatten 3=Smooth 4=Move 5=Mask+ 6=Mask- (kontrak nomad_jni.cpp)
         val tools = LinearLayout(this@MainActivity).apply {
-            listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4)
+            listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4,
+                   "Mask+" to 5, "Mask-" to 6)
                 .forEach { (label, id) -> addView(toolbarButton(label) { NativeLib.setBrush(id) }) }
+            addView(toolbarButton("MaskInv") { NativeLib.maskInvert() })
+            addView(toolbarButton("MaskClr") { NativeLib.maskClear() })
             addView(toolbarButton("Sym X").apply {
                 setOnClickListener {
                     symmetryOn = !symmetryOn

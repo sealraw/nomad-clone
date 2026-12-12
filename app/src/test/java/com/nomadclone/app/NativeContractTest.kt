@@ -22,7 +22,8 @@ class NativeContractTest {
 
     @Test
     fun jniSculptCommandMethods_matchNativeSurface() {
-        val expected = listOf("getSceneSummary", "snapshotMesh", "restoreMesh", "applySculptOps")
+        val expected = listOf("getSceneSummary", "snapshotMesh", "restoreMesh", "applySculptOps",
+                              "maskInvert", "maskClear", "hasMask")
         val declared = NativeLib::class.java.declaredMethods.map { it.name }.toSet()
         for (m in expected) assertTrue("Missing JNI sculpt command method: $m", m in declared)
     }

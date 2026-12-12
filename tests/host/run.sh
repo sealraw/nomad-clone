@@ -21,7 +21,9 @@ g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/dyntopo_test.cpp" \
 g++ -std=c++17 -O2 -I"$CPP" -I"$HERE" "$HERE/bvh_test.cpp" \
     "$CPP/mesh/Mesh.cpp" "$CPP/sculpt/Dyntopo.cpp" "$CPP/sculpt/BVH.cpp" -o "$TMP/bvh"
 "$TMP/bvh"
-g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/meshio_roundtrip.cpp" \
-    "$CPP/mesh/Mesh.cpp" "$CPP/mesh/MeshIO.cpp" -o "$TMP/roundtrip"
+
+g++ -std=c++17 -I"$CPP" -I"$HERE" "$HERE/mask_test.cpp" \
+    "$CPP/mesh/Mesh.cpp" "$CPP/sculpt/SculptEngine.cpp" "$CPP/sculpt/Dyntopo.cpp" "$CPP/sculpt/BVH.cpp" "$CPP/sculpt/SculptOps.cpp" "$CPP/sculpt/Mask.cpp" -o "$TMP/mask"
+"$TMP/mask"
 
 "$TMP/roundtrip"

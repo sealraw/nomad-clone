@@ -1,5 +1,6 @@
 #include "SculptEngine.h"
 #include "Dyntopo.h"
+#include "Mask.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -158,10 +159,12 @@ void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) 
         }
         for (uint32_t vi : verts) {
             if (!cnt[vi]) continue;
+            float mf = Mask::factor(mesh, vi);
+            if (mf <= 0.f) continue;
             Vec3 self(mesh.positions[vi*3],mesh.positions[vi*3+1],mesh.positions[vi*3+2]);
             Vec3 target = avg[vi] * (1.f / cnt[vi]);
             float d = (self - hit).length();
-            float w = smoothstep01(1.f - d / r) * strength;
+            float w = smoothstep01(1.f - d / r) * strength * mf;
             Vec3 p = self.lerp(target, w);
             mesh.positions[vi*3] = p.x; mesh.positions[vi*3+1] = p.y; mesh.positions[vi*3+2] = p.z;
         }
@@ -173,7 +176,9 @@ void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) 
         Vec3 p(mesh.positions[vi*3], mesh.positions[vi*3+1], mesh.positions[vi*3+2]);
         float d = (p - hit).length();
         if (d >= r) continue;
-        float w = smoothstep01(1.f - d / r) * strength;
+        float mf = Mask::factor(mesh, vi);
+        if (mf <= 0.f) continue;
+        float w = smoothstep01(1.f - d / r) * strength * mf;
         Vec3 n(mesh.normals[vi*3], mesh.normals[vi*3+1], mesh.normals[vi*3+2]);
         Vec3 delta;
         switch (brush) {
@@ -207,10 +212,12 @@ void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) 
         auto mverts = collectInRadius(mhit, r);
         if (mverts.empty()) return;
         for (uint32_t vi : mverts) {
+            float mf = Mask::factor(mesh, vi);
+            if (mf <= 0.f) continue;
             Vec3 p(mesh.positions[vi*3], mesh.positions[vi*3+1], mesh.positions[vi*3+2]);
             float d = (p - mhit).length();
             if (d >= r) continue;
-            float w = smoothstep01(1.f - d / r) * strength;
+            float w = smoothstep01(1.f - d / r) * strength * mf;
             Vec3 n(mesh.normals[vi*3], mesh.normals[vi*3+1], mesh.normals[vi*3+2]);
             Vec3 delta = n * (0.02f * w); // mirror X: dx dibalik
             delta.x = -delta.x;

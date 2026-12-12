@@ -30,6 +30,11 @@ object NativeLib {
     external fun undo()
     external fun resetPrimitive(id: Int)
 
+    // Mask: setBrush(5)=mask paint mode, setBrush(6)=mask erase mode (stroke pakai radius brush)
+    external fun maskInvert()
+    external fun maskClear()
+    external fun hasMask(): Boolean
+
     // Mesh I/O (format: 0=OBJ 1=STL 2=PLY import; 0=OBJ 1=STL export)
     external fun importMesh(path: String, format: Int): Boolean
     external fun exportMesh(path: String, format: Int): Boolean

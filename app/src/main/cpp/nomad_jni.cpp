@@ -4,6 +4,7 @@
 #include "mesh/MeshIO.h"
 #include "sculpt/SculptEngine.h"
 #include "sculpt/SculptOps.h"
+#include "sculpt/Mask.h"
 #include "render/Renderer.h"
 #include "render/Camera.h"
 #include <cstdio>
@@ -124,6 +125,7 @@ struct TouchState {
     float midX0 = 0, midY0 = 0; // midpoint awal pinch
 };
 static TouchState g_touch;
+static int g_maskMode = 0; // 0=sculpt 1=mask paint 2=mask erase
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
@@ -157,7 +159,9 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         g_camera.screenRay(x, y, o, d);
         if (g_engine.raycast(o, d, hit, n)) {
             g_touch.stroking = true;
-            g_engine.strokeBegin(hit);
+            if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
+            else if (g_maskMode == 2) nomad::Mask::erase(g_engine.mesh, hit, g_engine.radius);
+            else g_engine.strokeBegin(hit);
         } else {
             g_touch.stroking = false;
             g_touch.orbiting = true;
@@ -165,8 +169,11 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
     } else if (action == 1) {
         if (g_touch.stroking) {
             g_camera.screenRay(x, y, o, d);
-            if (g_engine.raycast(o, d, hit, n))
-                g_engine.strokeMove(hit, Vec3(hit - o));
+            if (g_engine.raycast(o, d, hit, n)) {
+                if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
+                else if (g_maskMode == 2) nomad::Mask::erase(g_engine.mesh, hit, g_engine.radius);
+                else g_engine.strokeMove(hit, Vec3(hit - o));
+            }
         } else if (g_touch.orbiting) {
             g_camera.orbitDelta(x - g_touch.x, y - g_touch.y);
         }
@@ -188,7 +195,9 @@ Java_com_nomadclone_app_NativeLib_onPinch(JNIEnv*, jobject, jfloat scale, jfloat
 // ---------- Sculpt parameter API (dipanggil dari UI) ----------
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_setBrush(JNIEnv*, jobject, jint id) {
+    // id: 0-4 = brush, 5 = Mask Paint, 6 = Mask Erase (mode stroke di onTouchEvent).
     if (id >= 0 && id <= 4) g_engine.setBrush(static_cast<SculptEngine::Brush>(id));
+    g_maskMode = id == 5 ? 1 : id == 6 ? 2 : 0;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -199,6 +208,30 @@ Java_com_nomadclone_app_NativeLib_setIntensity(JNIEnv*, jobject, jfloat i) { g_e
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_setSymmetry(JNIEnv*, jobject, jboolean s) { g_engine.setSymmetryX(s); }
+
+// ---------- Mask: paint via stroke (mode Mask di Kotlin), invert/clear global ----------
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_maskStroke(JNIEnv*, jobject, jfloat x, jfloat y, jfloat radius, jfloat value) {
+    nomad::Vec3 o, d, hit, n;
+    g_camera.screenRay(x, y, o, d);
+    if (g_engine.raycast(o, d, hit, n))
+        nomad::Mask::paint(g_engine.mesh, hit, radius, value);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_maskEraseStroke(JNIEnv*, jobject, jfloat x, jfloat y, jfloat radius) {
+    nomad::Vec3 o, d, hit, n;
+    g_camera.screenRay(x, y, o, d);
+    if (g_engine.raycast(o, d, hit, n))
+        nomad::Mask::erase(g_engine.mesh, hit, radius);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_maskInvert(JNIEnv*, jobject) { nomad::Mask::invert(g_engine.mesh); }
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_maskClear(JNIEnv*, jobject) { nomad::Mask::clear(g_engine.mesh); }
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_hasMask(JNIEnv*, jobject) {
+    return nomad::Mask::countMasked(g_engine.mesh) > 0 ? JNI_TRUE : JNI_FALSE;
+}
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_undo(JNIEnv*, jobject) { g_engine.undo(); }

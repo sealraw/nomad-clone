@@ -1,4 +1,5 @@
 #include "SculptOps.h"
+#include "Mask.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -73,16 +74,38 @@ bool SculptOps::apply(Mesh& mesh, const Op& op, std::string& err) {
         err = "region does not intersect mesh (no vertex inside selector)";
         return false;
     }
+    // Mask hormat: simpan posisi awal; setelah op, vertex ter-masked di-lerp kembali
+    // ke posisi awal sesuai mask factor (1 = tak berubah, 0 = full deformasi).
+    std::vector<Vec3> before(mesh.vertexCount());
+    bool hasMask = mesh.mask.size() >= mesh.vertexCount();
+    for (uint32_t vi = 0; vi < mesh.vertexCount(); ++vi)
+        before[vi] = Vec3(mesh.positions[vi*3], mesh.positions[vi*3+1], mesh.positions[vi*3+2]);
+
+    bool ok;
     switch (op.type) {
-        case Type::Smooth:  return applySmooth(mesh, op, err);
-        case Type::Inflate: return applyInflate(mesh, op, err);
-        case Type::Scale:   return applyScale(mesh, op, err);
-        case Type::Mirror:  return applyMirror(mesh, op, err);
-        case Type::Crease:  return applyCrease(mesh, op, err);
-        case Type::Flatten: return applyFlatten(mesh, op, err);
+        case Type::Smooth:  ok = applySmooth(mesh, op, err); break;
+        case Type::Inflate: ok = applyInflate(mesh, op, err); break;
+        case Type::Scale:   ok = applyScale(mesh, op, err); break;
+        case Type::Mirror:  ok = applyMirror(mesh, op, err); break;
+        case Type::Crease:  ok = applyCrease(mesh, op, err); break;
+        case Type::Flatten: ok = applyFlatten(mesh, op, err); break;
+        default: err = "unknown op type"; return false;
     }
-    err = "unknown op type";
-    return false;
+    if (!ok) return false;
+
+    if (hasMask) {
+        for (uint32_t vi = 0; vi < mesh.vertexCount(); ++vi) {
+            float mf = 1.f - std::clamp(mesh.mask[vi], 0.f, 1.f); // 1=full deform, 0=masked
+            if (mf >= 1.f) continue;
+            Vec3 after(mesh.positions[vi*3], mesh.positions[vi*3+1], mesh.positions[vi*3+2]);
+            Vec3 p = before[vi].lerp(after, mf);
+            mesh.positions[vi*3] = p.x;
+            mesh.positions[vi*3+1] = p.y;
+            mesh.positions[vi*3+2] = p.z;
+        }
+        mesh.recomputeNormals();
+    }
+    return true;
 }
 
 bool SculptOps::applySmooth(Mesh& mesh, const Op& op, std::string& err) {
