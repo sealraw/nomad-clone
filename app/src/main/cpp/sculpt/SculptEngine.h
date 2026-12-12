@@ -19,8 +19,12 @@ struct SculptEngine {
     float intensity = 0.5f;  // 0..1
     bool symmetryX = true;
 
-    // Undo: snapshot penuh positions (MVP; fase lanjut → delta encoding)
-    std::vector<std::vector<float>> undoStack;
+    // Undo: snapshot positions + indices (dyntopo mengubah topologi, bukan hanya posisi).
+    struct MeshSnapshot {
+        std::vector<float> positions;
+        std::vector<uint32_t> indices;
+    };
+    std::vector<MeshSnapshot> undoStack;
     static constexpr size_t kMaxUndo = 20;
 
     void resetToPrimitive(Primitive p);

@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -34,6 +37,25 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Signing via CI secrets (base64 keystore di-decode workflow); lokal tanpa env → unsigned.
+            val storeB64 = System.getenv("NOMAD_KEYSTORE_B64")
+            val storePass = System.getenv("NOMAD_KEYSTORE_PASS")
+            if (storeB64 != null && storePass != null) {
+                val ksFile = File(System.getProperty("java.io.tmpdir"), "nomad-release.keystore")
+                if (!ksFile.exists()) {
+                    val bytes = Base64.getDecoder().decode(storeB64)
+                    ksFile.writeBytes(bytes)
+                }
+                signingConfigs {
+                    create("ci") {
+                        storeFile = ksFile
+                        storePassword = storePass
+                        keyAlias = "nomad"
+                        keyPassword = storePass
+                    }
+                }
+                signingConfig = signingConfigs.getByName("ci")
+            }
         }
     }
     compileOptions {

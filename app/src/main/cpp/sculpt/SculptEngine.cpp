@@ -1,4 +1,5 @@
 #include "SculptEngine.h"
+#include "Dyntopo.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -84,21 +85,27 @@ void SculptEngine::resetToPrimitive(Primitive p) {
 }
 
 void SculptEngine::pushUndo() {
-    undoStack.push_back(mesh.positions);
+    MeshSnapshot snap;
+    snap.positions = mesh.positions;
+    snap.indices = mesh.indices;
+    undoStack.push_back(std::move(snap));
     if (undoStack.size() > kMaxUndo) undoStack.erase(undoStack.begin());
 }
 
 void SculptEngine::undo() {
     if (undoStack.empty()) return;
-    mesh.positions = std::move(undoStack.back());
+    MeshSnapshot snap = std::move(undoStack.back());
     undoStack.pop_back();
+    mesh.positions = std::move(snap.positions);
+    mesh.indices = std::move(snap.indices);
     mesh.recomputeNormals();
 }
 
 bool SculptEngine::restoreUndoIndex(size_t idx) {
     if (idx >= undoStack.size()) return false;
-    if (undoStack[idx].size() != mesh.positions.size()) return false;
-    mesh.positions = undoStack[idx];
+    MeshSnapshot& snap = undoStack[idx];
+    mesh.positions = snap.positions;
+    mesh.indices = snap.indices;
     mesh.recomputeNormals();
     return true;
 }
@@ -120,6 +127,10 @@ static float smoothstep01(float t) {
 
 void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) {
     float r = radius;
+    // Dyntopo adaptif: subdivision area bawah brush saat edge terlalu panjang utk detail;
+    // collapse area datar dgn edge pendek. Threshold relatif radius brush.
+    Dyntopo::subdivideInRadius(mesh, hit, r, r * 0.35f, 2);
+    Dyntopo::collapseInRadius(mesh, hit, r, r * 0.12f, 0.98f);
     auto verts = collectInRadius(hit, r);
     if (verts.empty()) return;
     float strength = intensity * step;

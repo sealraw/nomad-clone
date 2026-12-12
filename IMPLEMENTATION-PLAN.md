@@ -30,12 +30,13 @@ Legend: ✅ selesai + terverifikasi · 🔨 in progress · ⬜ belum mulai · �
 - Verifikasi: host-side roundtrip test tests/host/run.sh (OBJ identity, STL expand-per-face, quad fan triangulation, error path) — ALL PASS di CI job `host-tests`.
 - Verifikasi: unit test math + smoke sculpt stroke di APK.
 
-## Fase 4 — UI & release MVP 🔨
+## Fase 4 — UI & release MVP ✅
 - [x] Toolbar: brush selector (Draw/Inflate/Flatten/Smooth/Move), Undo, Import, Export OBJ/STL
-- [ ] Radius/intensity slider
-- [ ] Label NOT IMPLEMENTED utk: layer, mask, paint, remesh, VDM, matcap import, dll.
-- [ ] Release build config + signing (local.properties, tidak di-commit)
-- Verifikasi: smoke penuh: sculpt sphere → export OBJ → re-import (butuh emulator/perangkat; CI artifact tersedia).
+- [x] Radius/intensity slider — setRadius/setIntensity dipakai nyata di applyBrush (host test dispSum 0.0165 vs 0.4276; intensity disp 0.001 vs 0.030)
+- [x] Gesture: pinch zoom (onPinch→zoomDelta) + 2-finger pan (midpoint delta→panDelta); 1 jari orbit/stroke, transisi 2→1 re-anchor surviving pointer tanpa camera jump
+- [x] Menu "More": Layers/Masking/Vertex Paint/Remesh/Decimate/Multires/VDM/Matcap/FBX-USD — tiap item tappable → dialog "NOT IMPLEMENTED" eksplisit
+- [x] Release build: minify off, signing via GitHub Secrets (NOMAD_KEYSTORE_B64/NOMAD_KEYSTORE_PASS), CI job release + apksigner verify
+- Verifikasi: assembleDebug + assembleRelease + apksigner verify (v2 scheme) PASS lokal; CI job release jalan di push main.
 
 ## Fase 5+ — Lanjutan (lihat CLONE-SPEC §3) ⬜
 Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires, FBX/USD, autosave, dyntopo adaptif, tool-calling API native OpenAI (`tools:`), undo-restore dari ChatActivity.
@@ -61,3 +62,12 @@ Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires
 - [x] AI context: ringkasan scene (vertex/face/bbox/brush/symmetry) di system prompt; tombol Send Viewport Screenshot opsional (glReadPixels native → JPEG → reference view VIEWPORT)
 - [x] Op belum-jadi = error asli ("unknown op type" dsb.), bukan silent-ignore; AI mesh generation = NOT IMPLEMENTED
 - Verifikasi: unit test SculptCommandParserTest (12) + NativeContractTest + host sculpt_ops_test (incl. invalid-type) — ALL PASS; APK assembleDebug OK.
+
+## Fase 8 — Dyntopo adaptif 🔨 (sub-fase A selesai: CPU-side)
+- [x] Subdivision adaptif manifold-safe: edge > maxEdgeLen (relatif radius brush) di bawah brush di-split 1→4 midpoint, fixpoint per pass; aturan anti-T-junction (edge displit jika ≥1 face penggunanya aktif); fan legal menjaga edge tetangga ≤2 faces
+- [x] Edge collapse area datar: edge < minEdgeLen + kedua face coplanar (dot normal ≥ threshold) → midpoint, face degenerate + duplikat dihapus, manifold terjaga
+- [x] Wire ke applyBrush: subdivide(maxEdge=r*0.35) + collapse(minEdge=r*0.12, flat 0.98) tiap stamp
+- [x] Undo snapshot topologi penuh (positions + indices) — dyntopo mengubah vertex/face count; restoreUndoIndex ikut indices
+- [x] Host test angka: dyntopo_test (subdivide 384→416 tris, collapse 384→352, manifold OK, noop threshold, finite, not-empty) + sculpt_engine_test (stroke 3072→3348 tris manifold, undo restore tris/verts/posisi, radius/intensity numerik)
+- [ ] Sub-fase B (belum): BVH/spatial accel utk mesh besar, bounds tree, GPU upload incremental, quality-based edge split (bukan sekadar length)
+NOT IMPLEMENTED (dyntopo): GPU compute, quadtree patches, vertex colors carry-over.

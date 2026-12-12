@@ -128,15 +128,27 @@ static TouchState g_touch;
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         jint action, jfloat x, jfloat y, jint pointerCount) {
+    // action: 0=DOWN 1=MOVE 2=UP/CANCEL 5=POINTER_DOWN 6=POINTER_UP (satu jari masih aktif)
     if (pointerCount >= 2) {
-        if (action == 0) {
+        if (action == 0 || action == 5) {
+            // Transisi 1→2: mulai pinch; akhiri stroke/orbit 1-jari.
             if (g_touch.stroking) { g_engine.strokeEnd(); g_touch.stroking = false; }
-            g_touch.pinching = true; g_touch.orbiting = false;
+            g_touch.stroking = false; g_touch.orbiting = false;
+            g_touch.pinching = true;
             g_touch.x2 = x; g_touch.y2 = y;
-            g_touch.pinchDist0 = 0; // di-update di MOVE pertama (butuh posisi pointer ke-2 via onPinchScale)
-        } else if (action == 2) {
-            g_touch.pinching = false;
+        } else if (action == 1) {
+            // MOVE dengan 2 jari: midpoint berubah → pan (zoom via onPinch dari Kotlin).
+            g_camera.panDelta(x - g_touch.x2, y - g_touch.y2);
+            g_touch.x2 = x; g_touch.y2 = y;
         }
+        // action == 2/6 dengan pointerCount>=2: satu jari naik, tunggu transisi di bawah.
+        return;
+    }
+    if (action == 6) {
+        // Transisi 2→1: re-anchor ke surviving pointer — TANPA orbit jump.
+        g_touch.pinching = false;
+        g_touch.orbiting = false;
+        g_touch.x = x; g_touch.y = y;
         return;
     }
     Vec3 o, d, hit, n;
@@ -166,11 +178,11 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
     }
 }
 
-// Pinch: dipanggil Kotlin dengan scale factor + pan delta midpoint.
+// Pinch zoom saja (pan dihandel native via midpoint MOVE 2-jari).
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onPinch(JNIEnv*, jobject, jfloat scale, jfloat panDx, jfloat panDy) {
+    (void)panDx; (void)panDy;
     g_camera.zoomDelta(1.f / scale - 1.f);
-    g_camera.panDelta(panDx, panDy);
 }
 
 // ---------- Sculpt parameter API (dipanggil dari UI) ----------

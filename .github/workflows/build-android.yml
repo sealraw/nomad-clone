@@ -42,3 +42,38 @@ jobs:
         uses: actions/checkout@v4
       - name: MeshIO roundtrip (host-side, g++)
         run: bash tests/host/run.sh
+
+  release:
+    runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build signed release APK
+        env:
+          NOMAD_KEYSTORE_B64: ${{ secrets.NOMAD_KEYSTORE_B64 }}
+          NOMAD_KEYSTORE_PASS: ${{ secrets.NOMAD_KEYSTORE_PASS }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: apksigner verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload signed release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nomad-clone-release-apk
+          path: app/build/outputs/apk/release/app-release.apk

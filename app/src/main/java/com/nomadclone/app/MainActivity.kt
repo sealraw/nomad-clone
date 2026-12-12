@@ -50,9 +50,12 @@ class MainActivity : Activity() {
                 override fun onDrawFrame(gl: GL10?) = NativeLib.onDrawFrame()
             })
             setPreserveEGLContextOnPause(true)
+            // Multi-touch diteruskan ke onTouchEvent (1 jari = orbit/stroke, 2 jari = pinch+pan)
+            setOnTouchListener { _, e ->
+                onTouchEvent(e)
+                true
+            }
         }
-
-        toolbar = buildToolbar()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -97,12 +100,32 @@ class MainActivity : Activity() {
             addView(toolbarButton("AI Settings") {
                 startActivity(android.content.Intent(this@MainActivity, com.nomadclone.app.ai.AiSettingsActivity::class.java))
             })
-            addView(toolbarButton("NOT IMPLEMENTED: layers/mask/paint/remesh/matcap/USD/FBX") {
-                toast("Feature NOT IMPLEMENTED — lihat IMPLEMENTATION-PLAN.md Fase 5+")
-            })
+            addView(toolbarButton("More") { showNotImplementedMenu() })
         }
         scroll.addView(tools)
         addView(scroll)
+    }
+
+    /**
+     * Menu fitur belum ada: tiap item tappable, dialog "NOT IMPLEMENTED" eksplisit
+     * (NO tombol mati diam-diam). Sumber: CLONE-SPEC §3 / IMPLEMENTATION-PLAN Fase 5+.
+     */
+    private fun showNotImplementedMenu() {
+        val features = arrayOf(
+            "Layers", "Masking", "Vertex Paint", "Voxel Remesh", "Quad Remesh",
+            "Decimate", "Multiresolution", "VDM Brushes", "Matcap Import", "FBX/USD I/O"
+        )
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Features")
+            .setItems(features) { _, which ->
+                android.app.AlertDialog.Builder(this)
+                    .setTitle(features[which])
+                    .setMessage("NOT IMPLEMENTED — lihat IMPLEMENTATION-PLAN.md Fase 5+.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private var symmetryOn = true
@@ -224,16 +247,28 @@ class MainActivity : Activity() {
                 }
                 forward(event)
             }
-            MotionEvent.ACTION_MOVE -> {
-                if (event.pointerCount >= 2 && pinchStartDist > 0f) {
-                    val scale = pinchDist(event) / pinchStartDist
-                    NativeLib.onPinch(scale,
-                        midX(event) - pinchStartMidX, midY(event) - pinchStartMidY)
-                    return true
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Jari ke-2 turun: mulai pinch+pan, hentikan stroke/orbit 1-jari di native.
+                if (event.pointerCount == 2) {
+                    pinchStartDist = pinchDist(event)
+                    pinchStartMidX = midX(event); pinchStartMidY = midY(event)
                 }
                 forward(event)
             }
-            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2 && pinchStartDist > 0f) {
+                    // Zoom via pinch scale; pan dihandel native via midpoint delta.
+                    val scale = pinchDist(event) / pinchStartDist
+                    NativeLib.onPinch(scale, 0f, 0f)
+                }
+                forward(event)
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                // Satu jari naik: reset anchor pinch; native re-anchor surviving pointer.
+                pinchStartDist = 0f
+                forward(event)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 pinchStartDist = 0f
                 forward(event)
             }
@@ -246,10 +281,15 @@ class MainActivity : Activity() {
             MotionEvent.ACTION_DOWN -> 0
             MotionEvent.ACTION_MOVE -> 1
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 2
+            MotionEvent.ACTION_POINTER_DOWN -> 5
+            MotionEvent.ACTION_POINTER_UP -> 6
             else -> -1
         }
         if (action >= 0 && event.pointerCount > 0) {
-            NativeLib.onTouchEvent(action, event.getX(0), event.getY(0), event.pointerCount)
+            // Untuk POINTER_UP kirim posisi surviving pointer, bukan yang naik.
+            val idx = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP)
+                (if (event.actionIndex == 0) 1 else 0) else 0
+            NativeLib.onTouchEvent(action, event.getX(idx), event.getY(idx), event.pointerCount)
         }
     }
 

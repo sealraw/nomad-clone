@@ -8,6 +8,7 @@ add_library(nomad SHARED
         mesh/MeshIO.cpp
         sculpt/SculptOps.cpp
         sculpt/SculptEngine.cpp
+        sculpt/Dyntopo.cpp
         render/Renderer.cpp
 )
 
