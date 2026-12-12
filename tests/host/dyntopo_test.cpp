@@ -92,6 +92,34 @@ int main() {
         CHECK(m.faceCount() >= 4, "collapse-not-empty");
     }
 
+    // --- incremental normals: vertex di luar region normal-nya identik dgn sebelum ---
+    {
+        Mesh m = sphere.mesh;
+        Mesh before = m;
+        Dyntopo::subdivideInRadius(m, Vec3(0,0,1), 0.5f, 0.4f, 3);
+        int outside = 0, mismatch = 0;
+        for (uint32_t vi = 0; vi < before.vertexCount(); ++vi) {
+            Vec3 p(before.positions[vi*3], before.positions[vi*3+1], before.positions[vi*3+2]);
+            Vec3 d = p - Vec3(0,0,1);
+            // Vertex ter-affected bisa berada di luar region (share face dgn vertex
+            // in-region); batasi ke vertex jauh: region 0.5 + 2*maxEdge 0.4 = 1.3.
+            if (d.dot(d) <= 1.3f * 1.3f) continue;
+            ++outside;
+            for (int k = 0; k < 3; ++k) {
+                if (std::fabs(m.normals[vi*3+k] - before.normals[vi*3+k]) > 1e-4f) ++mismatch;
+            }
+        }
+        printf("  incremental normals: outside=%d mismatch=%d\n", outside, mismatch);
+        CHECK(outside > 50 && mismatch == 0, "normals-outside-untouched");
+        // full recompute harus hasil sama (benar juga di dalam region)
+        Mesh inc = m;
+        inc.recomputeNormals();
+        int diffAll = 0;
+        for (size_t i = 0; i < inc.normals.size(); ++i)
+            if (std::fabs(inc.normals[i] - m.normals[i]) > 1e-3f) ++diffAll;
+        CHECK(diffAll == 0, "normals-match-full-recompute");
+    }
+
     printf("RESULT: %s\n", g_fail ? "FAIL" : "ALL PASS");
     return g_fail ? 1 : 0;
 }

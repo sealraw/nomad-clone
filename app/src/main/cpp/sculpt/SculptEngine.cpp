@@ -131,6 +131,7 @@ void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) 
     // collapse area datar dgn edge pendek. Threshold relatif radius brush.
     Dyntopo::subdivideInRadius(mesh, hit, r, r * 0.35f, 2);
     Dyntopo::collapseInRadius(mesh, hit, r, r * 0.12f, 0.98f);
+    if (mesh.faceCount() > kBvhThreshold) invalidateBVH();
     auto verts = collectInRadius(hit, r);
     if (verts.empty()) return;
     float strength = intensity * step;
@@ -223,6 +224,14 @@ void SculptEngine::applyBrush(const Vec3& hit, const Vec3& viewDir, float step) 
 }
 
 bool SculptEngine::raycast(const Vec3& origin, const Vec3& dir, Vec3& hitPoint, Vec3& hitNormal) const {
+    // Mesh besar (>100k tri): BVH (tree di-build lazily + di-rebuild saat dirty).
+    if (mesh.faceCount() > kBvhThreshold) {
+        if (m_bvhDirty || m_bvh.faceOrder.size() != mesh.faceCount()) {
+            m_bvh = BVH::build(mesh);
+            m_bvhDirty = false;
+        }
+        return BVH::raycast(m_bvh, mesh, origin, dir, hitPoint, hitNormal, 1e-4f);
+    }
     bool found = false;
     float bestT = std::numeric_limits<float>::max();
     Vec3 dn = dir.normalized();

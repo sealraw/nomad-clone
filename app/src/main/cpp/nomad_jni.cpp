@@ -227,7 +227,16 @@ Java_com_nomadclone_app_NativeLib_importMesh(JNIEnv* env, jobject, jstring jpath
     if (!ok) { LOGI("import failed: %s", err.c_str()); return JNI_FALSE; }
     g_engine.mesh = std::move(m);
     g_engine.undoStack.clear();
+    g_engine.invalidateBVH();
     return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_restoreMesh(JNIEnv*, jobject, jint id) {
+    if (id < 0) return JNI_FALSE;
+    bool ok = g_engine.restoreUndoIndex((size_t)id);
+    if (ok) g_engine.invalidateBVH();
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -287,11 +296,6 @@ Java_com_nomadclone_app_NativeLib_snapshotMesh(JNIEnv*, jobject) {
     return (jint)(g_engine.undoStack.size() - 1);
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_nomadclone_app_NativeLib_restoreMesh(JNIEnv*, jobject, jint id) {
-    if (id < 0) return JNI_FALSE;
-    return g_engine.restoreUndoIndex((size_t)id) ? JNI_TRUE : JNI_FALSE;
-}
 
 // Batch ops executor: parse minimal JSON op array dari Kotlin (sudah tervalidasi param-range),
 // validasi final + eksekusi di C++ engine. Return per-op result.

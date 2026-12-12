@@ -9,6 +9,7 @@ add_library(nomad SHARED
         sculpt/SculptOps.cpp
         sculpt/SculptEngine.cpp
         sculpt/Dyntopo.cpp
+        sculpt/BVH.cpp
         render/Renderer.cpp
 )
 

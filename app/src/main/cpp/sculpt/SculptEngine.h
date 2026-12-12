@@ -1,5 +1,6 @@
 #pragma once
 #include "../mesh/Mesh.h"
+#include "BVH.h"
 #include <vector>
 #include <cstdint>
 #include <algorithm>
@@ -43,7 +44,10 @@ struct SculptEngine {
     void setSymmetryX(bool s) { symmetryX = s; }
 
     // Raycast; return true + hitPoint bila kena. dir tidak perlu normalized.
+    // Mesh >100k tri pakai BVH (tree di-rebuild saat topologi berubah via invalidateBVH).
     bool raycast(const Vec3& origin, const Vec3& dir, Vec3& hitPoint, Vec3& hitNormal) const;
+    // Paksa rebuild BVH di raycast berikutnya (panggil setelah topologi berubah).
+    void invalidateBVH() const { m_bvhDirty = true; }
 
 private:
     void applyBrush(const Vec3& hitPoint, const Vec3& viewDir, float step);
@@ -51,6 +55,10 @@ private:
     void pushUndo();
     bool m_stroking = false;
     Vec3 m_lastHit;
+    // BVH cache (mutable: build lazily di raycast const).
+    mutable BVH::Tree m_bvh;
+    mutable bool m_bvhDirty = true;
+    static constexpr size_t kBvhThreshold = 100000;
 };
 
 } // namespace nomad

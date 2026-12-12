@@ -16,6 +16,14 @@ struct Mesh {
     size_t vertexCount() const { return positions.size() / 3; }
     size_t faceCount() const { return indices.size() / 3; }
 
+    // Incremental normals: adjacency vertex -> faces di-build sekali, lalu normal
+    // hanya direcompute utk subset vertex (dyntopo sub-fase B).
+    void buildVertexFaces(std::vector<std::vector<uint32_t>>& out) const;
+    // Recompute normal utk vertex di `verts` (indeks vertex). Normal = area-weighted
+    // cross product dari SEMUA face yang memuat vertex (bukan hanya subset).
+    void recomputeNormalsFor(const std::vector<uint32_t>& verts,
+                             const std::vector<std::vector<uint32_t>>& vertexFaces);
+
     void clear() {
         positions.clear(); normals.clear(); indices.clear(); brushLast.clear();
     }

@@ -68,6 +68,8 @@ size_t Dyntopo::subdivideInRadius(Mesh& mesh, const Vec3& center, float regionRa
 
         // Rebuild indices. Invariant manifold: edge asli yang di-share dengan face
         // tetangga TIDAK di-split dipakai max 1x dalam face ini.
+        // Snapshot indices lama utk incremental normals (vertex ketiga face terganti).
+        std::vector<uint32_t> oldIndices = mesh.indices;
         std::vector<uint32_t> newIndices;
         newIndices.reserve(mesh.indices.size() * 2);
         for (size_t f = 0; f + 2 < mesh.indices.size(); f += 3) {
@@ -110,7 +112,38 @@ size_t Dyntopo::subdivideInRadius(Mesh& mesh, const Vec3& center, float regionRa
             }
         }
         mesh.indices = std::move(newIndices);
-        mesh.recomputeNormals();
+        // Incremental normals: hanya vertex yang menyentuh face berubah.
+        std::vector<std::vector<uint32_t>> vf;
+        mesh.buildVertexFaces(vf);
+        std::vector<uint32_t> touched;
+        touched.reserve(mesh.vertexCount());
+        // Vertex ter-affected = endpoint edge split + vertex ketiga face yang
+        // berisi edge tsb (face lama diganti, adjacency normal-nya berubah).
+        // Face lama dgn edge (a,b): iterate face asli sebelum rebuild.
+        // (Kita ambil dari face face lama yang disimpan saat scanning.)
+        std::unordered_set<uint32_t> affected;
+        for (auto& kv : midOf) {
+            affected.insert((uint32_t)(kv.first >> 32));
+            affected.insert((uint32_t)(kv.first & 0xffffffffu));
+            affected.insert(kv.second);
+        }
+        // Vertex ketiga: face lama yang memuat edge split -> semua vertexnya affected.
+        for (size_t f = 0; f + 2 < oldIndices.size(); f += 3) {
+            uint32_t t[3] = {oldIndices[f], oldIndices[f+1], oldIndices[f+2]};
+            bool anySplit = false;
+            for (int k = 0; k < 3; ++k) {
+                uint32_t a = t[k], b = t[(k+1)%3];
+                uint64_t key = ((uint64_t)std::min(a,b) << 32) | (uint64_t)std::max(a,b);
+                if (midOf.count(key)) { anySplit = true; break; }
+            }
+            if (anySplit) {
+                for (int k = 0; k < 3; ++k) affected.insert(t[k]);
+            }
+        }
+        for (uint32_t vi : affected) {
+            if (vi < vf.size()) touched.push_back(vi);
+        }
+        mesh.recomputeNormalsFor(touched, vf);
     }
     return addedFaces;
 }
