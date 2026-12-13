@@ -89,6 +89,7 @@ void SculptEngine::pushUndo() {
     MeshSnapshot snap;
     snap.positions = mesh.positions;
     snap.indices = mesh.indices;
+    snap.colors = mesh.colors;
     undoStack.push_back(std::move(snap));
     if (undoStack.size() > kMaxUndo) undoStack.erase(undoStack.begin());
 }
@@ -99,6 +100,7 @@ void SculptEngine::undo() {
     undoStack.pop_back();
     mesh.positions = std::move(snap.positions);
     mesh.indices = std::move(snap.indices);
+    mesh.colors = std::move(snap.colors);
     mesh.recomputeNormals();
 }
 
@@ -107,6 +109,7 @@ bool SculptEngine::restoreUndoIndex(size_t idx) {
     MeshSnapshot& snap = undoStack[idx];
     mesh.positions = snap.positions;
     mesh.indices = snap.indices;
+    mesh.colors = snap.colors;
     mesh.recomputeNormals();
     return true;
 }

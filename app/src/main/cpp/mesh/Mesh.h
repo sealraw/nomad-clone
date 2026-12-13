@@ -13,7 +13,7 @@ struct Mesh {
     std::vector<uint32_t> indices;  // 3 per face
     std::vector<float> brushLast;   // debug/undo bookkeeping per vertex
     std::vector<float> mask;        // 0=unmasked 1=fully masked per vertex (dyntopo/mask)
-
+    std::vector<float> colors;      // 3 per vertex RGB 0..1 (vertex paint; default putih)
     size_t vertexCount() const { return positions.size() / 3; }
     size_t faceCount() const { return indices.size() / 3; }
 
@@ -26,7 +26,7 @@ struct Mesh {
                              const std::vector<std::vector<uint32_t>>& vertexFaces);
 
     void clear() {
-        positions.clear(); normals.clear(); indices.clear(); brushLast.clear(); mask.clear();
+        positions.clear(); normals.clear(); indices.clear(); brushLast.clear(); mask.clear(); colors.clear();
     }
 
     // Recompute per-vertex normals dari faces (area-weighted cross product).

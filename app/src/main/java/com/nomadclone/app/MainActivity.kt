@@ -80,8 +80,13 @@ class MainActivity : Activity() {
             listOf("Draw" to 0, "Inflate" to 1, "Flatten" to 2, "Smooth" to 3, "Move" to 4,
                    "Mask+" to 5, "Mask-" to 6)
                 .forEach { (label, id) -> addView(toolbarButton(label) { NativeLib.setBrush(id) }) }
+            addView(toolbarButton("Paint") {
+                NativeLib.setBrush(7)
+                showPaintColorDialog()
+            })
             addView(toolbarButton("MaskInv") { NativeLib.maskInvert() })
             addView(toolbarButton("MaskClr") { NativeLib.maskClear() })
+            addView(toolbarButton("PaintFill") { showPaintFillDialog() })
             addView(toolbarButton("Sym X").apply {
                 setOnClickListener {
                     symmetryOn = !symmetryOn
@@ -115,7 +120,7 @@ class MainActivity : Activity() {
      */
     private fun showNotImplementedMenu() {
         val features = arrayOf(
-            "Layers", "Masking", "Vertex Paint", "Voxel Remesh", "Quad Remesh",
+            "Layers", "Masking", "Voxel Remesh", "Quad Remesh",
             "Decimate", "Multiresolution", "VDM Brushes", "Matcap Import", "FBX/USD I/O"
         )
         android.app.AlertDialog.Builder(this)
@@ -128,6 +133,38 @@ class MainActivity : Activity() {
                     .show()
             }
             .setNegativeButton("Close", null)
+            .show()
+    }
+
+    // Vertex Paint: palet warna dipakai baik untuk stroke (mode Paint) maupun fill.
+    private val paintColors = listOf(
+        "Red" to floatArrayOf(1f, 0f, 0f), "Green" to floatArrayOf(0f, 1f, 0f),
+        "Blue" to floatArrayOf(0f, 0f, 1f), "Yellow" to floatArrayOf(1f, 1f, 0f),
+        "Cyan" to floatArrayOf(0f, 1f, 1f), "Magenta" to floatArrayOf(1f, 0f, 1f),
+        "Black" to floatArrayOf(0f, 0f, 0f), "White" to floatArrayOf(1f, 1f, 1f))
+
+    private fun showPaintColorDialog() {
+        val names = paintColors.map { it.first }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Paint color")
+            .setItems(names) { _, which ->
+                val (n, c) = paintColors[which]
+                NativeLib.setPaintColor(c[0], c[1], c[2])
+                toast("Color: $n")
+            }
+            .show()
+    }
+
+    private fun showPaintFillDialog() {
+        val names = paintColors.map { it.first }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Fill all vertices")
+            .setItems(names) { _, which ->
+                val (n, c) = paintColors[which]
+                NativeLib.paintFill(c[0], c[1], c[2])
+                toast("Filled: $n")
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 

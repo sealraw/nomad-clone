@@ -14,17 +14,21 @@ static const char* kMeshVS = R"(#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
+layout(location=2) in vec3 aColor;
 uniform mat4 uView, uProj;
 out vec3 vNormal;
 out vec3 vWorld;
+out vec3 vColor;
 void main() {
     vNormal = aNormal;
+    vColor = aColor;
     gl_Position = uProj * uView * vec4(aPos, 1.0);
 })";
 
 static const char* kMeshFS = R"(#version 300 es
 precision highp float;
 in vec3 vNormal;
+in vec3 vColor;
 uniform vec3 uBaseColor;
 out vec4 fragColor;
 void main() {
@@ -33,7 +37,9 @@ void main() {
     float l1 = dot(n, normalize(vec3(0.5, 0.8, 0.6))) * 0.5 + 0.5;
     float l2 = dot(n, normalize(vec3(-0.6, 0.3, -0.5))) * 0.5 + 0.5;
     float rim = pow(1.0 - abs(n.z), 2.0) * 0.25;
-    vec3 c = uBaseColor * (0.35 + 0.55 * l1 + 0.25 * l2) + vec3(rim);
+    // Vertex paint: warna vertex mengalikan base color (putih = tanpa tint).
+    vec3 tint = vColor * uBaseColor;
+    vec3 c = tint * (0.35 + 0.55 * l1 + 0.25 * l2) + vec3(rim);
     fragColor = vec4(c, 1.0);
 })";
 
@@ -73,6 +79,7 @@ bool Renderer::init() {
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_vboPos);
     glGenBuffers(1, &m_vboNrm);
+    glGenBuffers(1, &m_vboCol);
     glGenBuffers(1, &m_ibo);
 
     // Grid 20x20
@@ -109,6 +116,16 @@ void Renderer::uploadMesh(const SculptEngine& engine) {
     glBufferData(GL_ARRAY_BUFFER, mesh.positions.size() * sizeof(float), mesh.positions.data(), GL_DYNAMIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, m_vboNrm);
     glBufferData(GL_ARRAY_BUFFER, mesh.normals.size() * sizeof(float), mesh.normals.data(), GL_DYNAMIC_DRAW);
+    // Vertex color: default putih (constant attrib) bila mesh.colors kosong.
+    if (mesh.colors.size() >= mesh.vertexCount() * 3) {
+        glBindBuffer(GL_ARRAY_BUFFER, m_vboCol);
+        glBufferData(GL_ARRAY_BUFFER, mesh.colors.size() * sizeof(float), mesh.colors.data(), GL_DYNAMIC_DRAW);
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+    } else {
+        glDisableVertexAttribArray(2);
+        glVertexAttrib3f(2, 1.f, 1.f, 1.f);
+    }
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_ibo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, mesh.indices.size() * sizeof(uint32_t), mesh.indices.data(), GL_DYNAMIC_DRAW);
     m_indexCount = mesh.indices.size();

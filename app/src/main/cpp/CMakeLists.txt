@@ -11,6 +11,7 @@ add_library(nomad SHARED
         sculpt/Dyntopo.cpp
         sculpt/BVH.cpp
         sculpt/Mask.cpp
+        sculpt/Paint.cpp
         render/Renderer.cpp
 )
 

@@ -5,6 +5,7 @@
 #include "sculpt/SculptEngine.h"
 #include "sculpt/SculptOps.h"
 #include "sculpt/Mask.h"
+#include "sculpt/Paint.h"
 #include "render/Renderer.h"
 #include "render/Camera.h"
 #include <cstdio>
@@ -126,6 +127,8 @@ struct TouchState {
 };
 static TouchState g_touch;
 static int g_maskMode = 0; // 0=sculpt 1=mask paint 2=mask erase
+static int g_paintMode = 0; // 1 = vertex paint stroke aktif
+static float g_paintColor[3] = {1.f, 0.f, 0.f}; // warna brush paint (default merah)
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
@@ -159,7 +162,9 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         g_camera.screenRay(x, y, o, d);
         if (g_engine.raycast(o, d, hit, n)) {
             g_touch.stroking = true;
-            if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
+            if (g_paintMode == 1) nomad::Paint::brushPaint(g_engine.mesh, hit, g_engine.radius,
+                                                           g_paintColor[0], g_paintColor[1], g_paintColor[2]);
+            else if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
             else if (g_maskMode == 2) nomad::Mask::erase(g_engine.mesh, hit, g_engine.radius);
             else g_engine.strokeBegin(hit);
         } else {
@@ -170,7 +175,9 @@ Java_com_nomadclone_app_NativeLib_onTouchEvent(JNIEnv*, jobject,
         if (g_touch.stroking) {
             g_camera.screenRay(x, y, o, d);
             if (g_engine.raycast(o, d, hit, n)) {
-                if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
+                if (g_paintMode == 1) nomad::Paint::brushPaint(g_engine.mesh, hit, g_engine.radius,
+                                                               g_paintColor[0], g_paintColor[1], g_paintColor[2]);
+                else if (g_maskMode == 1) nomad::Mask::paint(g_engine.mesh, hit, g_engine.radius, 1.f);
                 else if (g_maskMode == 2) nomad::Mask::erase(g_engine.mesh, hit, g_engine.radius);
                 else g_engine.strokeMove(hit, Vec3(hit - o));
             }
@@ -195,9 +202,24 @@ Java_com_nomadclone_app_NativeLib_onPinch(JNIEnv*, jobject, jfloat scale, jfloat
 // ---------- Sculpt parameter API (dipanggil dari UI) ----------
 extern "C" JNIEXPORT void JNICALL
 Java_com_nomadclone_app_NativeLib_setBrush(JNIEnv*, jobject, jint id) {
-    // id: 0-4 = brush, 5 = Mask Paint, 6 = Mask Erase (mode stroke di onTouchEvent).
+    // id: 0-4 = brush, 5 = Mask Paint, 6 = Mask Erase, 7 = Vertex Paint (mode stroke di onTouchEvent).
     if (id >= 0 && id <= 4) g_engine.setBrush(static_cast<SculptEngine::Brush>(id));
     g_maskMode = id == 5 ? 1 : id == 6 ? 2 : 0;
+    g_paintMode = id == 7 ? 1 : 0;
+}
+
+// ---------- Vertex Paint: warna brush + fill global ----------
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_setPaintColor(JNIEnv*, jobject, jfloat r, jfloat g, jfloat b) {
+    g_paintColor[0] = r; g_paintColor[1] = g; g_paintColor[2] = b;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_nomadclone_app_NativeLib_paintFill(JNIEnv*, jobject, jfloat r, jfloat g, jfloat b) {
+    nomad::Paint::fill(g_engine.mesh, r, g, b);
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nomadclone_app_NativeLib_hasVertexColors(JNIEnv*, jobject) {
+    return g_engine.mesh.colors.size() >= g_engine.mesh.vertexCount() * 3 ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL

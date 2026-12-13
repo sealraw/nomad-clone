@@ -30,6 +30,8 @@ Pola ini dipertahankan 1:1 pada clone: **thin Android shell (Kotlin) + engine C+
 - **Scene**: multi-object, hierarchy, lights (directional/point/spot/environment), cameras, mirror/instantiate, booleans, primitives (box/sphere uv+cube/cylinder/cone/torus/tube/plane/icosahedron/lathe/text).
 - **UI menu**: tool, stroke, falloff, symmetry, material, shading, postprocess, render, topology, voxel, quadRemesh, decimate, multires, dynamic, layers, scene, history, files, settings, primitives, shortcut bindings.
 - **I/O**: NOM (project, autosave `.autosave.nom`), OBJ (+color/facegroup/archive), STL (+color), PLY, GLTF/GLB, FBX, USD/USDZ.
+  - Vertex paint di-export ke OBJ sebagai ekstensi standar per-vertex: `v x y z r g b` (RGB 0..1 float)
+    — backward-compatible: loader tanpa color membaca 3 angka pertama dan mengabaikan sisanya; loader 3-angka tetap valid (default putih).
 - **Platform**: arm64-v8a only, min Android modern (targetSdk 37), leanback/PC/gamepad support.
 
 ---

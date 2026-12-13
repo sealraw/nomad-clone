@@ -69,6 +69,19 @@ size_t Dyntopo::subdivideInRadius(Mesh& mesh, const Vec3& center, float regionRa
                 float mb = b < mesh.mask.size() ? mesh.mask[b] : 0.f;
                 mesh.mask.push_back((ma + mb) * 0.5f);
             }
+            // Color carry: mid = rata-rata warna endpoints (resize colors bila perlu).
+            if (mesh.colors.size() >= mesh.vertexCount() * 3 - 3) {
+                float ca[3] = {1.f, 1.f, 1.f}, cb2[3] = {1.f, 1.f, 1.f};
+                if (a * 3 + 2 < mesh.colors.size()) {
+                    ca[0] = mesh.colors[a*3]; ca[1] = mesh.colors[a*3+1]; ca[2] = mesh.colors[a*3+2];
+                }
+                if (b * 3 + 2 < mesh.colors.size()) {
+                    cb2[0] = mesh.colors[b*3]; cb2[1] = mesh.colors[b*3+1]; cb2[2] = mesh.colors[b*3+2];
+                }
+                mesh.colors.push_back((ca[0] + cb2[0]) * 0.5f);
+                mesh.colors.push_back((ca[1] + cb2[1]) * 0.5f);
+                mesh.colors.push_back((ca[2] + cb2[2]) * 0.5f);
+            }
             midOf[((uint64_t)a << 32) | (uint64_t)b] = midIdx;
         }
 
@@ -216,6 +229,19 @@ size_t Dyntopo::collapseInRadius(Mesh& mesh, const Vec3& center, float regionRad
                 float ma = a < mesh.mask.size() ? mesh.mask[a] : 0.f;
                 float mb = b < mesh.mask.size() ? mesh.mask[b] : 0.f;
                 mesh.mask.push_back((ma + mb) * 0.5f);
+            }
+            // Color carry: mid = rata-rata warna endpoints (resize colors bila perlu).
+            if (mesh.colors.size() >= mesh.vertexCount() * 3 - 3) {
+                float ca[3] = {1.f, 1.f, 1.f}, cb2[3] = {1.f, 1.f, 1.f};
+                if (a * 3 + 2 < mesh.colors.size()) {
+                    ca[0] = mesh.colors[a*3]; ca[1] = mesh.colors[a*3+1]; ca[2] = mesh.colors[a*3+2];
+                }
+                if (b * 3 + 2 < mesh.colors.size()) {
+                    cb2[0] = mesh.colors[b*3]; cb2[1] = mesh.colors[b*3+1]; cb2[2] = mesh.colors[b*3+2];
+                }
+                mesh.colors.push_back((ca[0] + cb2[0]) * 0.5f);
+                mesh.colors.push_back((ca[1] + cb2[1]) * 0.5f);
+                mesh.colors.push_back((ca[2] + cb2[2]) * 0.5f);
             }
             remap[a] = midIdx;
             remap[b] = midIdx;

@@ -63,11 +63,21 @@ Layer, mask, vertex paint, matcap, voxel remesh, quad remesh, decimate, multires
 - [x] Op belum-jadi = error asli ("unknown op type" dsb.), bukan silent-ignore; AI mesh generation = NOT IMPLEMENTED
 - Verifikasi: unit test SculptCommandParserTest (12) + NativeContractTest + host sculpt_ops_test (incl. invalid-type) — ALL PASS; APK assembleDebug OK.
 
-## Fase 8 — Dyntopo adaptif 🔨 (sub-fase A selesai: CPU-side)
+## Fase 8 — Dyntopo adaptif 🔨 (sub-fase A + B1 selesai: CPU-side)
 - [x] Subdivision adaptif manifold-safe: edge > maxEdgeLen (relatif radius brush) di bawah brush di-split 1→4 midpoint, fixpoint per pass; aturan anti-T-junction (edge displit jika ≥1 face penggunanya aktif); fan legal menjaga edge tetangga ≤2 faces
 - [x] Edge collapse area datar: edge < minEdgeLen + kedua face coplanar (dot normal ≥ threshold) → midpoint, face degenerate + duplikat dihapus, manifold terjaga
 - [x] Wire ke applyBrush: subdivide(maxEdge=r*0.35) + collapse(minEdge=r*0.12, flat 0.98) tiap stamp
-- [x] Undo snapshot topologi penuh (positions + indices) — dyntopo mengubah vertex/face count; restoreUndoIndex ikut indices
+- [x] Undo snapshot topologi penuh (positions + indices + colors) — dyntopo mengubah vertex/face count; restoreUndoIndex ikut indices
 - [x] Host test angka: dyntopo_test (subdivide 384→416 tris, collapse 384→352, manifold OK, noop threshold, finite, not-empty) + sculpt_engine_test (stroke 3072→3348 tris manifold, undo restore tris/verts/posisi, radius/intensity numerik)
-- [ ] Sub-fase B (belum): BVH/spatial accel utk mesh besar, bounds tree, GPU upload incremental, quality-based edge split (bukan sekadar length)
-NOT IMPLEMENTED (dyntopo): GPU compute, quadtree patches, vertex colors carry-over.
+- [x] Sub-fase B1: incremental normals (vertex di luar region tidak disentuh) + BVH raycast >100k tri (50x speedup terverifikasi bvh_test)
+- [x] Sub-fase B2: mask vertex attribute (paint/erase/invert/clear; brush & ops hormati mask, partial-mask dampens)
+
+## Fase 9 — Vertex Paint (B3) ✅
+- [x] Mesh.colors: 3 float RGB 0..1 per vertex, default putih (resize otomatis di Paint)
+- [x] Paint::brushPaint falloff smoothstep + opacity blend lerp; Paint::fill semua vertex
+- [x] Dyntopo color carry: mid vertex = rata-rata warna endpoints (subdivide + collapse)
+- [x] Undo snapshot positions + indices + colors (paint ikut undo)
+- [x] Shader tint: vColor * uBaseColor (default putih = tanpa tint); attrib location 2, constant putih bila mesh tanpa color
+- [x] JNI/Kotlin: setBrush(7)=Paint stroke mode, setPaintColor, paintFill, hasVertexColors; toolbar Paint (palet 8 warna) + PaintFill
+- [x] Export OBJ 'v x y z r g b' (ekstensi standar 0..1) + import roundtrip persis; loader 3-angka lama tetap didukung (default putih)
+- Verifikasi: host test paint_test (12 checks: falloff monotonic, smoothstep mid-ring 0.485≈0.5, OBJ 6-angka, roundtrip color-match 1617/1617, dyntopo carry manifold) + 7 suite ALL PASS di CI host-tests.

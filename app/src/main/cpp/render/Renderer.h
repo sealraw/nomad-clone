@@ -23,7 +23,7 @@ private:
     void uploadMesh(const SculptEngine& engine);
     void drawGrid(const Camera& camera);
     unsigned m_program = 0, m_gridProgram = 0;
-    unsigned m_vao = 0, m_vboPos = 0, m_vboNrm = 0, m_ibo = 0;
+    unsigned m_vao = 0, m_vboPos = 0, m_vboNrm = 0, m_vboCol = 0, m_ibo = 0;
     int m_gridLines = 0;
     unsigned m_gridVao = 0, m_gridVbo = 0;
     int m_w = 1, m_h = 1;

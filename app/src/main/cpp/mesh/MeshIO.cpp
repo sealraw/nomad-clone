@@ -18,15 +18,18 @@ static bool readAll(const std::string& path, std::string& out, std::string& err)
 
 // ---------- OBJ ----------
 bool MeshIO::loadOBJData(const std::string& data, Mesh& out, std::string& err) {
-    out.clear();
-    std::vector<Vec3> raw;
+    std::vector<Vec3> raw, rawCol;
     std::istringstream in(data);
     std::string line;
     while (std::getline(in, line)) {
         if (line.compare(0, 2, "v ") == 0) {
-            float x, y, z;
-            if (sscanf(line.c_str(), "v %f %f %f", &x, &y, &z) == 3)
+            float x, y, z, r = 1.f, g = 1.f, b = 1.f;
+            int n = sscanf(line.c_str(), "v %f %f %f %f %f %f", &x, &y, &z, &r, &g, &b);
+            if (n >= 3) {
                 raw.push_back({x, y, z});
+                // Vertex color opsional (format 'v x y z r g b', 0..1). Baris 3-angka = putih.
+                rawCol.push_back({n >= 6 ? r : 1.f, n >= 6 ? g : 1.f, n >= 6 ? b : 1.f});
+            }
         } else if (line.compare(0, 2, "f ") == 0) {
             // f v1[/..] v2[/..] v3[/..] [v4...] → fan-triangulate
             int vi[16]; int n = 0;
@@ -51,10 +54,16 @@ bool MeshIO::loadOBJData(const std::string& data, Mesh& out, std::string& err) {
     if (out.indices.empty() || raw.empty()) { err = "OBJ has no geometry"; return false; }
     // Reindex vertex unik (OBJ f bisa index ulang vertex)
     out.positions.resize(raw.size() * 3);
-    for (size_t i = 0; i < raw.size(); ++i) {
-        out.positions[i * 3] = raw[i].x;
-        out.positions[i * 3 + 1] = raw[i].y;
-        out.positions[i * 3 + 2] = raw[i].z;
+    // Vertex color: penuh bila ada warna non-putih; kosong = default putih di renderer.
+    bool anyColored = false;
+    for (const Vec3& c : rawCol) if (c.x != 1.f || c.y != 1.f || c.z != 1.f) { anyColored = true; break; }
+    if (anyColored) {
+        out.colors.resize(raw.size() * 3, 1.f);
+        for (size_t i = 0; i < raw.size(); ++i) {
+            out.colors[i * 3] = rawCol[i].x;
+            out.colors[i * 3 + 1] = rawCol[i].y;
+            out.colors[i * 3 + 2] = rawCol[i].z;
+        }
     }
     for (uint32_t& idx : out.indices)
         if (idx >= raw.size()) { err = "OBJ index out of range"; return false; }
@@ -71,8 +80,13 @@ bool MeshIO::loadOBJ(const std::string& path, Mesh& out, std::string& err) {
 bool MeshIO::saveOBJ(const std::string& path, const Mesh& in, std::string& err) {
     std::ofstream f(path, std::ios::binary);
     if (!f) { err = "cannot write: " + path; return false; }
-    for (size_t i = 0; i < in.vertexCount(); ++i)
-        f << "v " << in.positions[i*3] << " " << in.positions[i*3+1] << " " << in.positions[i*3+2] << "\n";
+    bool hasCol = in.colors.size() >= in.vertexCount() * 3;
+    for (size_t i = 0; i < in.vertexCount(); ++i) {
+        f << "v " << in.positions[i*3] << " " << in.positions[i*3+1] << " " << in.positions[i*3+2];
+        if (hasCol)
+            f << " " << in.colors[i*3] << " " << in.colors[i*3+1] << " " << in.colors[i*3+2];
+        f << "\n";
+    }
     for (size_t i = 0; i + 2 < in.indices.size(); i += 3)
         f << "f " << (in.indices[i]+1) << " " << (in.indices[i+1]+1) << " " << (in.indices[i+2]+1) << "\n";
     return f.good();

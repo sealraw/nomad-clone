@@ -24,6 +24,7 @@ struct SculptEngine {
     struct MeshSnapshot {
         std::vector<float> positions;
         std::vector<uint32_t> indices;
+        std::vector<float> colors;
     };
     std::vector<MeshSnapshot> undoStack;
     static constexpr size_t kMaxUndo = 20;

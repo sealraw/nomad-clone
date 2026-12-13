@@ -35,6 +35,11 @@ object NativeLib {
     external fun maskClear()
     external fun hasMask(): Boolean
 
+    // Vertex Paint: setBrush(7)=paint stroke mode; warna brush + fill global
+    external fun setPaintColor(r: Float, g: Float, b: Float)
+    external fun paintFill(r: Float, g: Float, b: Float)
+    external fun hasVertexColors(): Boolean
+
     // Mesh I/O (format: 0=OBJ 1=STL 2=PLY import; 0=OBJ 1=STL export)
     external fun importMesh(path: String, format: Int): Boolean
     external fun exportMesh(path: String, format: Int): Boolean
